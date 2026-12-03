@@ -329,9 +329,7 @@ export function getQuotationPDFBlob(data: QuotationPDFData): Blob {
 
 /**
  * Shares quotation via WhatsApp.
- * - On supported devices (Mobile/Tablets/Windows Share), attaches the REAL PDF file directly via Web Share API.
- * - On desktop browsers (where browser security prohibits direct file injection into third-party web apps),
- *   it downloads the PDF invoice file immediately and opens WhatsApp with the complete itemized invoice breakdown.
+ * Opens WhatsApp directly with the formatted quotation summary (without downloading a PDF).
  */
 export function shareQuotationViaWhatsApp(data: QuotationPDFData, phone?: string) {
   const rawPhone = phone ? phone.replace(/\D/g, '') : ''
@@ -400,14 +398,7 @@ export function shareQuotationViaWhatsApp(data: QuotationPDFData, phone?: string
         : `https://web.whatsapp.com/send?text=${encodedMsg}`
     }
 
-    // Open WhatsApp directly
+    // Open WhatsApp directly (do not auto-download PDF; user can download separately)
     window.open(waUrl, isMobile ? '_self' : '_blank')
-
-    // Trigger download of the PDF file to user's downloads tray simultaneously
-    try {
-      generateQuotationPDF(data)
-    } catch (err) {
-      console.error('PDF auto-download error:', err)
-    }
   }
 }
