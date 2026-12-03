@@ -31,6 +31,13 @@ export default function AdminProductsPage() {
   const [addVariantProduct, setAddVariantProduct] = useState<any>(null)
   const [newProductImage, setNewProductImage] = useState<string>('')
   const [newVariantImage, setNewVariantImage] = useState<string>('')
+  const [selectedVariantColor, setSelectedVariantColor] = useState<string>('')
+  const [isSavingProduct, setIsSavingProduct] = useState(false)
+  const [isSavingVariant, setIsSavingVariant] = useState(false)
+
+  const liveAddVariantProduct = addVariantProduct
+    ? (products.find((p: Product) => p.id === addVariantProduct.id) || addVariantProduct)
+    : null
   
   // Extract all unique colors from products for the dropdown dynamically
   const allColors = Array.from(new Set(products.flatMap((p: Product) => p.variants.map(v => v.color))))
@@ -235,7 +242,11 @@ export default function AdminProductsPage() {
             </div>
             <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50 dark:bg-slate-800/50">
               <Button variant="outline" onClick={() => { setIsAddingProduct(false); setNewProductImage(''); }} className="bg-white font-semibold text-slate-700">Cancel</Button>
-              <Button className="bg-blue-700 hover:bg-blue-800 text-white font-semibold shadow-sm px-6" onClick={async () => {
+              <Button
+                disabled={isSavingProduct}
+                className="bg-blue-700 hover:bg-blue-800 text-white font-semibold shadow-sm px-6 disabled:opacity-60"
+                onClick={async () => {
+                if (isSavingProduct) return;
                 const name_en = (document.getElementById('add-name-en') as HTMLInputElement)?.value || '';
                 const name_ar = (document.getElementById('add-name-ar') as HTMLInputElement)?.value || '';
                 const sku = (document.getElementById('add-sku') as HTMLInputElement)?.value || '';
@@ -251,33 +262,38 @@ export default function AdminProductsPage() {
                   return;
                 }
 
-                const imageUrl = newProductImage || ('https://placehold.co/400x400/f5f0eb/8b7355?text=' + encodeURIComponent(name_en))
+                setIsSavingProduct(true);
+                try {
+                  const imageUrl = newProductImage || ('https://placehold.co/400x400/f5f0eb/8b7355?text=' + encodeURIComponent(name_en))
 
-                // Build the new product object for local state
-                const newProduct = {
-                  id: 'local-' + Date.now() + '-' + Math.random().toString(36).substring(2, 8),
-                  name_en,
-                  name_ar,
-                  sku,
-                  category,
-                  price_bw: price,
-                  price_colored: priceColored,
-                  image_color: 'bg-slate-100',
-                  base_image_url: imageUrl,
-                  image_url: imageUrl,
-                  expected: delivery || undefined,
-                  variants: [
-                    { color, stock, sales: 0, image_url: newProductImage || undefined }
-                  ],
+                  // Build the new product object for local state
+                  const newProduct = {
+                    id: 'local-' + Date.now() + '-' + Math.random().toString(36).substring(2, 8),
+                    name_en,
+                    name_ar,
+                    sku,
+                    category,
+                    price_bw: price,
+                    price_colored: priceColored,
+                    image_color: 'bg-slate-100',
+                    base_image_url: imageUrl,
+                    image_url: imageUrl,
+                    expected: delivery || undefined,
+                    variants: [
+                      { color, stock, sales: 0, image_url: newProductImage || undefined }
+                    ],
+                  }
+
+                  // Persist to state, localStorage, /api/products, and Supabase DB (via Server Action)
+                  await addProduct(newProduct)
+
+                  setIsAddingProduct(false);
+                  setNewProductImage('');
+                } finally {
+                  setIsSavingProduct(false);
                 }
-
-                // Persist to state, localStorage, /api/products, and Supabase DB (via Server Action)
-                await addProduct(newProduct)
-
-                setIsAddingProduct(false);
-                setNewProductImage('');
               }}>
-                <Plus className="w-4 h-4 mr-2" /> Add Product
+                <Plus className="w-4 h-4 mr-2" /> {isSavingProduct ? 'Saving...' : 'Add Product'}
               </Button>
             </div>
           </div>
@@ -285,15 +301,15 @@ export default function AdminProductsPage() {
       )}
 
       {/* Add Variant Modal */}
-      {addVariantProduct && (
+      {liveAddVariantProduct && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" dir="ltr">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
               <div>
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Add Color Variant</h2>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">To: {addVariantProduct.name_en} ({addVariantProduct.sku})</p>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">To: {liveAddVariantProduct.name_en} ({liveAddVariantProduct.sku})</p>
               </div>
-              <button onClick={() => { setAddVariantProduct(null); setNewVariantImage(''); }} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 bg-white dark:bg-slate-800 rounded-full p-1.5 shadow-sm border border-slate-200 dark:border-slate-700">
+              <button onClick={() => { setAddVariantProduct(null); setNewVariantImage(''); setSelectedVariantColor(''); }} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 bg-white dark:bg-slate-800 rounded-full p-1.5 shadow-sm border border-slate-200 dark:border-slate-700">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -301,22 +317,22 @@ export default function AdminProductsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 dark:text-slate-300">New Color Name *</label>
-                  <select id="variant-color" defaultValue="" className="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                  <select
+                    id="variant-color"
+                    value={selectedVariantColor}
+                    onChange={(e) => setSelectedVariantColor(e.target.value)}
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  >
                     <option value="" disabled>Select a color</option>
-                    {allColors.map((c: any) => {
-                      const alreadyAdded = addVariantProduct?.variants?.some((v: any) => v.color === c)
-                      return (
-                        <option key={c} value={c} disabled={alreadyAdded} style={alreadyAdded ? { color: '#94a3b8' } : {}}>
-                          {c}{alreadyAdded ? ' ✓ (already added)' : ''}
-                        </option>
-                      )
-                    })}
+                    {allColors
+                      .filter((c: any) => !liveAddVariantProduct?.variants?.some((v: any) => String(v.color).trim().toUpperCase() === String(c).trim().toUpperCase()))
+                      .map((c: any) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
                   </select>
-                  {addVariantProduct && (
-                    <p className="text-xs text-slate-400 mt-1">
-                      {addVariantProduct.variants?.length || 0}/7 colors added
-                    </p>
-                  )}
+                  <p className="text-xs text-slate-400 mt-1">
+                    {liveAddVariantProduct.variants?.length || 0} colors added
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Initial Stock *</label>
@@ -327,7 +343,7 @@ export default function AdminProductsPage() {
                   <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
                     Price (SAR) <span className="text-slate-400 font-normal text-xs">optional — overrides product default</span>
                   </label>
-                  <Input id="variant-price" type="number" placeholder={String(addVariantProduct?.price || '')} className="bg-white dark:bg-slate-800" />
+                  <Input id="variant-price" type="number" placeholder={String(liveAddVariantProduct?.price || '')} className="bg-white dark:bg-slate-800" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
@@ -346,31 +362,40 @@ export default function AdminProductsPage() {
               </div>
             </div>
             <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50 dark:bg-slate-800/50">
-              <Button variant="outline" onClick={() => { setAddVariantProduct(null); setNewVariantImage(''); }} className="bg-white font-semibold text-slate-700">Cancel</Button>
-              <Button className="bg-green-600 hover:bg-green-700 text-white font-semibold shadow-sm px-6" onClick={async () => {
-                const color = (document.getElementById('variant-color') as HTMLSelectElement)?.value || '';
+              <Button variant="outline" disabled={isSavingVariant} onClick={() => { setAddVariantProduct(null); setNewVariantImage(''); setSelectedVariantColor(''); }} className="bg-white font-semibold text-slate-700">Cancel</Button>
+              <Button
+                disabled={isSavingVariant}
+                className="bg-green-600 hover:bg-green-700 text-white font-semibold shadow-sm px-6 disabled:opacity-60"
+                onClick={async () => {
+                if (isSavingVariant) return;
+                const color = selectedVariantColor;
                 const stock = parseInt((document.getElementById('variant-stock') as HTMLInputElement)?.value || '0');
-                const delivery = (document.getElementById('variant-delivery') as HTMLInputElement)?.value;
                 
                 if (!color) {
                   alert('Please select a color variant.');
                   return;
                 }
                 
-                if (addVariantProduct.variants?.some((v: any) => v.color === color)) {
+                if (liveAddVariantProduct.variants?.some((v: any) => String(v.color).trim().toUpperCase() === String(color).trim().toUpperCase())) {
                   alert('This color already exists for this product!');
                   return;
                 }
 
-                // Add variant to local state, localStorage, /api/products, and Supabase DB (via Server Action)
-                if (addVariant) {
-                  await addVariant(addVariantProduct.id, { color, stock, sales: 0, image_url: newVariantImage || undefined })
-                }
+                setIsSavingVariant(true);
+                try {
+                  // Add variant to local state, localStorage, /api/products, and Supabase DB (via Server Action)
+                  if (addVariant) {
+                    await addVariant(liveAddVariantProduct.id, { color, stock, sales: 0, image_url: newVariantImage || undefined })
+                  }
 
-                setAddVariantProduct(null);
-                setNewVariantImage('');
+                  setAddVariantProduct(null);
+                  setNewVariantImage('');
+                  setSelectedVariantColor('');
+                } finally {
+                  setIsSavingVariant(false);
+                }
               }}>
-                <Plus className="w-4 h-4 mr-2" /> Save Variant
+                <Plus className="w-4 h-4 mr-2" /> {isSavingVariant ? 'Saving...' : 'Save Variant'}
               </Button>
             </div>
           </div>

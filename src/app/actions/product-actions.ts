@@ -259,6 +259,25 @@ export async function addVariantToDB(
       return { success: false, error: 'Product not found in Supabase' }
     }
 
+    const { data: existingVar } = await supabase
+      .from('product_variants')
+      .select('id')
+      .eq('product_id', productId)
+      .ilike('color', variant.color)
+      .maybeSingle()
+
+    if (existingVar) {
+      const { error } = await supabase
+        .from('product_variants')
+        .update({
+          stock_quantity: Number(variant.stock) || 0,
+          ...(variant.image_url ? { image_url: variant.image_url } : {}),
+        })
+        .eq('id', existingVar.id)
+      if (error) return { success: false, error: error.message }
+      return { success: true }
+    }
+
     const { error } = await supabase
       .from('product_variants')
       .insert({

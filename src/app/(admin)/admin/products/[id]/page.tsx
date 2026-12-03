@@ -48,6 +48,8 @@ export default function AdminProductDetailPage() {
 
   // Image URLs captured from the upload component
   const [addVariantImageUrl, setAddVariantImageUrl] = useState('')
+  const [selectedVariantColor, setSelectedVariantColor] = useState('')
+  const [isAddingVariant, setIsAddingVariant] = useState(false)
   const [editVariantImageUrl, setEditVariantImageUrl] = useState('')
   const [editProductImageUrl, setEditProductImageUrl] = useState('')
 
@@ -62,7 +64,9 @@ export default function AdminProductDetailPage() {
     )
   }
 
-  const availableColors = ALL_COLORS.filter(c => !product.variants.some(v => v.color === c))
+  const availableColors = ALL_COLORS.filter(
+    c => !product.variants.some(v => String(v.color).trim().toUpperCase() === String(c).trim().toUpperCase())
+  )
 
   const handleSaveVariant = async () => {
     if (!editVariant) return
@@ -125,64 +129,49 @@ export default function AdminProductDetailPage() {
   }
 
   const handleAddVariant = async () => {
-    const colorSel = (document.getElementById('av-color') as HTMLSelectElement)?.value
+    if (isAddingVariant) return
+    const colorSel = selectedVariantColor
     const stock = parseInt((document.getElementById('av-stock') as HTMLInputElement)?.value || '0')
     const sales = parseInt((document.getElementById('av-sales') as HTMLInputElement)?.value || '0')
     if (!colorSel) { alert('Please select a color.'); return }
 
-    const uploadedUrl = addVariantImageUrl || undefined
-
-    const newVariant: ProductVariant = {
-      color: colorSel,
-      stock,
-      sales,
-      image_url: uploadedUrl,
+    if (product.variants.some(v => String(v.color).trim().toUpperCase() === String(colorSel).trim().toUpperCase())) {
+      alert('This color already exists for this product!')
+      return
     }
 
-    // Update React State, localStorage, and server API
-    if (addVariant) {
-      await addVariant(product.id, newVariant)
-    } else {
-      const updatedProducts = products.map((p: Product) => {
-        if (p.id !== product.id) return p
-        return {
-          ...p,
-          variants: [...p.variants, newVariant],
-        }
-      })
-      setProducts(updatedProducts)
-      localStorage.setItem('global_products_v2', JSON.stringify(updatedProducts))
-    }
-
-    // Persist to Supabase DB
+    setIsAddingVariant(true)
     try {
-      const supabase = createClient()
-      if (supabase) {
-        let { error } = await supabase
-          .from('product_variants')
-          .insert({
-            product_id: product.id,
-            color: colorSel,
-            stock_quantity: stock,
-            image_url: uploadedUrl || null,
-          })
-        if (error) {
-          await supabase
-            .from('product_variants')
-            .insert({
-              product_id: product.id,
-              color: colorSel,
-              stock_quantity: stock,
-            })
-        }
-        if (refreshProducts) await refreshProducts()
-      }
-    } catch (e) {
-      console.error('Failed to add variant to Supabase:', e)
-    }
+      const uploadedUrl = addVariantImageUrl || undefined
 
-    setAddVariantImageUrl('')
-    setAddVariantOpen(false)
+      const newVariant: ProductVariant = {
+        color: colorSel,
+        stock,
+        sales,
+        image_url: uploadedUrl,
+      }
+
+      // Update React State, localStorage, /api/products, and Supabase DB (via Server Action)
+      if (addVariant) {
+        await addVariant(product.id, newVariant)
+      } else {
+        const updatedProducts = products.map((p: Product) => {
+          if (p.id !== product.id) return p
+          return {
+            ...p,
+            variants: [...p.variants, newVariant],
+          }
+        })
+        setProducts(updatedProducts)
+        localStorage.setItem('global_products_v2', JSON.stringify(updatedProducts))
+      }
+
+      setAddVariantImageUrl('')
+      setSelectedVariantColor('')
+      setAddVariantOpen(false)
+    } finally {
+      setIsAddingVariant(false)
+    }
   }
 
   const handleDeleteProduct = async () => {
@@ -460,7 +449,12 @@ export default function AdminProductDetailPage() {
             <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-1.5">
                 <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Color *</label>
-                <select id="av-color" defaultValue="" className="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                <select
+                  id="av-color"
+                  value={selectedVariantColor}
+                  onChange={(e) => setSelectedVariantColor(e.target.value)}
+                  className="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
                   <option value="" disabled>Select a color</option>
                   {availableColors.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -479,9 +473,9 @@ export default function AdminProductDetailPage() {
               </div>
             </div>
             <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 bg-slate-50 dark:bg-slate-800/50">
-              <Button variant="outline" onClick={() => setAddVariantOpen(false)} className="bg-white font-semibold text-slate-700">Cancel</Button>
-              <Button onClick={handleAddVariant} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6">
-                <Plus className="w-4 h-4 mr-2" /> Add Variant
+              <Button variant="outline" disabled={isAddingVariant} onClick={() => { setAddVariantOpen(false); setSelectedVariantColor(''); setAddVariantImageUrl(''); }} className="bg-white font-semibold text-slate-700">Cancel</Button>
+              <Button disabled={isAddingVariant} onClick={handleAddVariant} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 disabled:opacity-60">
+                <Plus className="w-4 h-4 mr-2" /> {isAddingVariant ? 'Saving...' : 'Add Variant'}
               </Button>
             </div>
           </div>
