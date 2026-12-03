@@ -267,53 +267,12 @@ export default function AdminProductsPage() {
                   image_url: imageUrl,
                   expected: delivery || undefined,
                   variants: [
-                    { color, stock, sales: 0 }
+                    { color, stock, sales: 0, image_url: newProductImage || undefined }
                   ],
                 }
 
-                // Try Supabase first (for when it's available)
-                const supabase = createClient()
-                let supabaseSuccess = false
-                
-                if (supabase) {
-                  try {
-                    const { data: productData, error: productError } = await supabase
-                      .from('products')
-                      .insert({
-                        item_no: sku,
-                        description: name_en,
-                        arabic_description: name_ar,
-                        category: category,
-                        unit_price: price,
-                        image_url: imageUrl,
-                      })
-                      .select()
-                      .single()
-
-                    if (!productError && productData) {
-                      await supabase
-                        .from('product_variants')
-                        .insert({
-                          product_id: productData.id,
-                          color: color,
-                          stock_quantity: stock
-                        })
-                      
-                      // Use the Supabase-assigned ID
-                      newProduct.id = productData.id
-                      supabaseSuccess = true
-                    }
-                  } catch {
-                    // Supabase unreachable — fall through to local-only add
-                  }
-                }
-
-                // Always add to local state + localStorage so it's visible in all sessions
-                addProduct(newProduct)
-
-                if (supabaseSuccess) {
-                  await refreshProducts()
-                }
+                // Persist to state, localStorage, /api/products, and Supabase DB (via Server Action)
+                await addProduct(newProduct)
 
                 setIsAddingProduct(false);
                 setNewProductImage('');
@@ -403,26 +362,9 @@ export default function AdminProductsPage() {
                   return;
                 }
 
-                // Add variant to local state, localStorage, and server API
+                // Add variant to local state, localStorage, /api/products, and Supabase DB (via Server Action)
                 if (addVariant) {
                   await addVariant(addVariantProduct.id, { color, stock, sales: 0, image_url: newVariantImage || undefined })
-                }
-
-                // Also try Supabase (best-effort)
-                const supabase = createClient()
-                if (supabase) {
-                  try {
-                    await supabase
-                      .from('product_variants')
-                      .insert({
-                        product_id: addVariantProduct.id,
-                        color: color,
-                        stock_quantity: stock,
-                        image_url: newVariantImage || null,
-                      })
-                  } catch {
-                    // Supabase unreachable — local-only is fine
-                  }
                 }
 
                 setAddVariantProduct(null);

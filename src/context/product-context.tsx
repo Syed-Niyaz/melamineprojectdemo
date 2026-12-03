@@ -1,8 +1,14 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { INITIAL_PRODUCTS, Product, ProductVariant } from '@/lib/initial-products'
+import {
+  fetchProductsFromDB,
+  saveProductToDB,
+  updateProductInDB,
+  deleteProductInDB,
+  addVariantToDB,
+} from '@/app/actions/product-actions'
 
 export type { Product, ProductVariant }
 
@@ -41,90 +47,19 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Live Supabase fetch fallback (if Supabase is configured and reachable)
+  // Fetch products from Supabase (cross-device source of truth), falling back to /api/products
   const fetchProductsFromSupabase = useCallback(async () => {
-    // First, sync from server API
-    await fetchProductsFromServer()
-
-    const supabase = createClient()
-    if (!supabase) return
-
     try {
-      let { data: dbProducts, error } = await supabase
-        .from('products')
-        .select(`
-          id,
-          item_no,
-          description,
-          arabic_description,
-          category,
-          unit_price,
-          image_url,
-          product_variants (
-            id,
-            color,
-            stock_quantity,
-            image_url
-          )
-        `)
-
-      if (error) {
-        const fallbackRes = await supabase
-          .from('products')
-          .select(`
-            id,
-            item_no,
-            description,
-            arabic_description,
-            category,
-            unit_price,
-            image_url,
-            product_variants (
-              id,
-              color,
-              stock_quantity
-            )
-          `)
-        dbProducts = fallbackRes.data
-        error = fallbackRes.error
-      }
-
-      if (dbProducts && !error && dbProducts.length > 0) {
-        const formatted: Product[] = dbProducts.map((p: any) => {
-          const initMatch = INITIAL_PRODUCTS.find(ip => ip.sku === p.item_no || ip.name_en === p.description)
-          return {
-            id: p.id,
-            sku: p.item_no,
-            name_en: p.description,
-            name_ar: p.arabic_description || p.description,
-            category: p.category || 'General',
-            price_bw: Number(p.unit_price) || 10,
-            price_colored: Number((Number(p.unit_price) * 1.15).toFixed(2)),
-            image_color: initMatch?.image_color || 'bg-slate-100',
-            base_image_url: initMatch?.base_image_url || '/images/cup_saucer',
-            image_url: p.image_url || initMatch?.image_url || '/images/cup_saucer.png',
-            variants: p.product_variants && p.product_variants.length > 0
-              ? p.product_variants.map((v: any) => ({
-                  id: v.id,
-                  color: v.color,
-                  stock: v.stock_quantity,
-                  sales: 25,
-                  image_url: v.image_url || undefined,
-                }))
-              : (initMatch?.variants || [
-                  { color: 'WHITE', stock: 50, sales: 20 },
-                  { color: 'BLACK', stock: 30, sales: 15 },
-                ])
-          }
-        })
-
-        // Merge with server/local custom products
+      const dbRes = await fetchProductsFromDB()
+      if (dbRes.success && dbRes.products && dbRes.products.length > 0) {
+        const formatted = dbRes.products
+        // Merge with any local-only products; Supabase DB rows take precedence for images/prices/variants
         let merged = formatted
         try {
           const currentLocal = JSON.parse(localStorage.getItem('global_products_v2') || '[]')
           if (Array.isArray(currentLocal) && currentLocal.length > 0) {
             const extraLocal = currentLocal.filter((lp: Product) =>
-              !formatted.some(fp => fp.id === lp.id || fp.sku === lp.sku)
+              !formatted.some(fp => fp.id === lp.id || (fp.sku && lp.sku && fp.sku === lp.sku))
             )
             merged = [...formatted, ...extraLocal]
           }
@@ -134,10 +69,14 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
         try {
           localStorage.setItem('global_products_v2', JSON.stringify(merged))
         } catch {}
+        return
       }
     } catch (err) {
       console.error('Error fetching products from Supabase:', err)
     }
+
+    // Fallback: fetch from local server API (/api/products)
+    await fetchProductsFromServer()
   }, [fetchProductsFromServer])
 
   useEffect(() => {
@@ -153,18 +92,18 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     setIsLoaded(true)
 
-    // 2. Fetch fresh products from server
-    fetchProductsFromServer()
+    // 2. Fetch fresh products from Supabase DB (with /api/products fallback)
+    fetchProductsFromSupabase()
 
-    // 3. Poll server every 3 seconds so different devices (Admin PC vs Salesperson Laptop) stay in sync!
+    // 3. Poll every 5 seconds so Admin product/image updates appear on Sales devices automatically
     const pollInterval = setInterval(() => {
-      fetchProductsFromServer()
-    }, 3000)
+      fetchProductsFromSupabase()
+    }, 5000)
 
     // 4. Sync immediately when window is refocused or visible
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        fetchProductsFromServer()
+        fetchProductsFromSupabase()
       }
     }
     window.addEventListener('visibilitychange', handleVisibility)
@@ -189,9 +128,9 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('storage', handleSync)
       window.removeEventListener('stock_updated', handleSync)
     }
-  }, [fetchProductsFromServer])
+  }, [fetchProductsFromSupabase])
 
-  // Add a new product (updates state, localStorage, and saves to server persistent JSON)
+  // Add a new product (updates state, localStorage, /api/products, and Supabase DB)
   const addProduct = async (product: Product) => {
     setProducts(prev => {
       const exists = prev.some(p => p.id === product.id || (product.sku && p.sku === product.sku))
@@ -221,6 +160,15 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error('Failed to save product to server API:', e)
     }
+
+    try {
+      const dbRes = await saveProductToDB(product)
+      if (dbRes.success) {
+        setTimeout(() => fetchProductsFromSupabase(), 500)
+      }
+    } catch (e) {
+      console.error('Failed to save product to Supabase DB:', e)
+    }
   }
 
   // Update product details
@@ -243,10 +191,17 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error('Failed to update product on server API:', e)
     }
+
+    try {
+      await updateProductInDB(product)
+    } catch (e) {
+      console.error('Failed to update product in Supabase DB:', e)
+    }
   }
 
   // Delete product
   const deleteProduct = async (productId: string) => {
+    const target = products.find(p => p.id === productId)
     setProducts(prev => {
       const updated = prev.filter(p => p.id !== productId)
       try {
@@ -265,10 +220,17 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error('Failed to delete product on server API:', e)
     }
+
+    try {
+      await deleteProductInDB(productId, target?.sku)
+    } catch (e) {
+      console.error('Failed to delete product from Supabase DB:', e)
+    }
   }
 
   // Add variant to product
   const addVariant = async (productId: string, variant: ProductVariant) => {
+    const target = products.find(p => p.id === productId)
     setProducts(prev => {
       const updated = prev.map(p => {
         if (p.id !== productId) return p
@@ -292,6 +254,12 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
       })
     } catch (e) {
       console.error('Failed to add variant on server API:', e)
+    }
+
+    try {
+      await addVariantToDB(productId, target?.sku, variant)
+    } catch (e) {
+      console.error('Failed to add variant to Supabase DB:', e)
     }
   }
 
