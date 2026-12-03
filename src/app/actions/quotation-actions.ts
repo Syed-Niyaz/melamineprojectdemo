@@ -241,3 +241,167 @@ export async function saveQuotationToDB(q: any) {
     return { success: false, error: err.message }
   }
 }
+
+/**
+ * Fetch all quotations from Supabase using the service role key so Admin
+ * sees every salesperson's quotations regardless of demo/auth cookie mode.
+ */
+export async function fetchQuotationsFromDB() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!url || !key) {
+    return { success: false, error: "Missing Supabase configuration" }
+  }
+
+  const supabase = createClient(url, key)
+
+  try {
+    const { data: dbQuotations, error } = await supabase
+      .from('quotations')
+      .select(`
+        id,
+        quotation_number,
+        customer_id,
+        salesperson_id,
+        status,
+        subtotal,
+        discount_total,
+        net_amount,
+        vat_amount,
+        grand_total,
+        payment_terms,
+        delivery_terms,
+        remarks,
+        created_at,
+        customers (
+          id,
+          name,
+          mobile_no,
+          email,
+          address
+        ),
+        profiles (
+          id,
+          full_name,
+          email
+        ),
+        quotation_items (
+          id,
+          product_variant_id,
+          quantity,
+          unit_price_snapshot,
+          discount_percentage,
+          discount_amount,
+          line_amount,
+          product_variants (
+            id,
+            color,
+            image_url,
+            products (
+              id,
+              item_no,
+              description,
+              arabic_description,
+              image_url
+            )
+          )
+        )
+      `)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    const formatted = (dbQuotations || []).map((q: any) => {
+      const qNumber = q.quotation_number ? `QT-${1000 + q.quotation_number}` : q.id.substring(0, 8).toUpperCase()
+      const cust = q.customers || {}
+      const customerObj = {
+        id: cust.id || q.customer_id,
+        name: cust.name || 'Customer',
+        contact_person: cust.name || 'Customer',
+        contact: cust.name || 'Customer',
+        mobile_no: cust.mobile_no || '',
+        email: cust.email || '',
+        address: cust.address || '',
+        vat_no: '',
+        cr_no: '',
+        orders: 0
+      }
+
+      const rawItems = q.quotation_items || []
+      const mappedItems = rawItems.map((item: any) => {
+        const variant = item.product_variants || {}
+        const prod = variant.products || {}
+        const unitPrice = Number(item.unit_price_snapshot) || Number(prod.unit_price) || 0
+        const qty = Number(item.quantity) || 1
+        const discPct = Number(item.discount_percentage) || 0
+        const discAmt = Number(item.discount_amount) || (unitPrice * qty * (discPct / 100))
+        const lineAmt = Number(item.line_amount) || (unitPrice * qty - discAmt)
+        const colorName = variant.color || 'WHITE'
+        const priceBw = unitPrice
+        const priceCol = Number((unitPrice * 1.15).toFixed(2))
+        const resolvedImg = variant.image_url || prod.image_url || '/images/cup_saucer.png'
+
+        return {
+          id: item.id,
+          productId: prod.id || variant.id,
+          productName: prod.description || 'Product',
+          color: colorName,
+          quantity: qty,
+          unitPrice: unitPrice,
+          unit_price_snapshot: unitPrice,
+          discount_percentage: discPct,
+          discount_amount: discAmt,
+          line_amount: lineAmt,
+          product: {
+            id: prod.id || variant.id,
+            name_en: prod.description || 'Product',
+            name_ar: prod.arabic_description || prod.description || 'منتج',
+            sku: prod.item_no || 'SKU',
+            category: 'General',
+            price_bw: priceBw,
+            price_colored: priceCol,
+            image_color: 'bg-slate-100',
+            base_image_url: resolvedImg,
+            image_url: resolvedImg,
+            variants: [
+              { color: colorName, stock: 100, sales: 0, image_url: variant.image_url || undefined }
+            ]
+          }
+        }
+      })
+
+      const maxItemDiscount = mappedItems.length > 0
+        ? Math.max(...mappedItems.map((it: any) => Number(it.discount_percentage) || 0))
+        : 0
+
+      return {
+        id: qNumber,
+        customer_id: q.customer_id,
+        customerName: cust.name || 'Customer',
+        customer: customerObj,
+        salesperson_id: q.salesperson_id,
+        salesperson: q.profiles?.full_name || 'Ahmad Al Rashid',
+        date: q.created_at ? new Date(q.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        discount: maxItemDiscount,
+        discount_total: Number(q.discount_total) || 0,
+        subtotal: Number(q.subtotal) || 0,
+        vat_amount: Number(q.vat_amount) || 0,
+        grandTotal: Number(q.grand_total) || 0,
+        status: q.status || 'Draft',
+        remarks: q.remarks || '',
+        paymentTerms: q.payment_terms || 'Payment within 30 days',
+        deliveryTerms: q.delivery_terms || 'Standard Delivery',
+        created_at: q.created_at,
+        items: mappedItems,
+      }
+    })
+
+    return { success: true, quotations: formatted }
+  } catch (err: any) {
+    console.error("fetchQuotationsFromDB error:", err)
+    return { success: false, error: err?.message || 'Failed to fetch quotations' }
+  }
+}
