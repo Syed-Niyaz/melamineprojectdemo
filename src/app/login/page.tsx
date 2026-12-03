@@ -246,8 +246,15 @@ export default function LoginPage() {
               )}
             </Button>
 
-            <div className="text-center text-[11px] text-slate-400">
-              Internal Enterprise System • Authorized Personnel Only
+            <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
+              <span>Internal Enterprise System • Authorized Personnel Only</span>
+              <button
+                type="button"
+                className="px-2 py-0.5 rounded-md bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-sm"
+                title="Deployment version indicator"
+              >
+                1
+              </button>
             </div>
           </CardFooter>
         </form>
