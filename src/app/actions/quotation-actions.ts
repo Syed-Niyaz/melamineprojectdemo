@@ -2,6 +2,54 @@
 
 import { createClient } from '@supabase/supabase-js'
 
+async function findQuotationById(supabase: any, id: string): Promise<{ id: string; status: string } | null> {
+  if (/^QT-\d+$/.test(id)) {
+    const qNum = parseInt(id.replace('QT-', '')) - 1000
+    if (!isNaN(qNum) && qNum > 0) {
+      const { data } = await supabase
+        .from('quotations')
+        .select('id, status')
+        .eq('quotation_number', qNum)
+        .maybeSingle()
+      return data
+    }
+  } else if (id.length > 20) {
+    const { data } = await supabase
+      .from('quotations')
+      .select('id, status')
+      .eq('id', id)
+      .maybeSingle()
+    return data
+  }
+  return null
+}
+
+async function adjustQuotationVariantStock(supabase: any, quotationId: string, direction: 1 | -1) {
+  const { data: items } = await supabase
+    .from('quotation_items')
+    .select('product_variant_id, quantity')
+    .eq('quotation_id', quotationId)
+
+  if (!items || items.length === 0) return
+
+  for (const item of items) {
+    if (!item.product_variant_id || !item.quantity) continue
+    const { data: variant } = await supabase
+      .from('product_variants')
+      .select('id, stock_quantity')
+      .eq('id', item.product_variant_id)
+      .maybeSingle()
+
+    if (variant) {
+      const newStock = Math.max(0, (Number(variant.stock_quantity) || 0) + direction * Number(item.quantity))
+      await supabase
+        .from('product_variants')
+        .update({ stock_quantity: newStock })
+        .eq('id', variant.id)
+    }
+  }
+}
+
 export async function updateQuotationStatusInDB(id: string, status: string) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -13,31 +61,9 @@ export async function updateQuotationStatusInDB(id: string, status: string) {
 
   // Use service role key to bypass RLS policies that restrict updating non-Draft quotations
   const supabase = createClient(url, key)
-  
+
   try {
-    // Locate the quotation row by QT-XXXX number or UUID
-    const isDbId = /^QT-\d+$/.test(id)
-    let existingQuotation: { id: string; status: string } | null = null
-
-    if (isDbId) {
-      const qNum = parseInt(id.replace('QT-', '')) - 1000
-      if (!isNaN(qNum) && qNum > 0) {
-        const { data } = await supabase
-          .from('quotations')
-          .select('id, status')
-          .eq('quotation_number', qNum)
-          .maybeSingle()
-        existingQuotation = data
-      }
-    } else if (id.length > 20) {
-      const { data } = await supabase
-        .from('quotations')
-        .select('id, status')
-        .eq('id', id)
-        .maybeSingle()
-      existingQuotation = data
-    }
-
+    const existingQuotation = await findQuotationById(supabase, id)
     if (!existingQuotation) {
       return false
     }
@@ -54,29 +80,7 @@ export async function updateQuotationStatusInDB(id: string, status: string) {
 
     // Deduct stock from product_variants when transitioning into Completed (prevent double deduction)
     if (status === 'Completed' && existingQuotation.status !== 'Completed') {
-      const { data: items } = await supabase
-        .from('quotation_items')
-        .select('product_variant_id, quantity')
-        .eq('quotation_id', existingQuotation.id)
-
-      if (items && items.length > 0) {
-        for (const item of items) {
-          if (!item.product_variant_id || !item.quantity) continue
-          const { data: variant } = await supabase
-            .from('product_variants')
-            .select('id, stock_quantity')
-            .eq('id', item.product_variant_id)
-            .maybeSingle()
-
-          if (variant) {
-            const newStock = Math.max(0, (Number(variant.stock_quantity) || 0) - Number(item.quantity))
-            await supabase
-              .from('product_variants')
-              .update({ stock_quantity: newStock })
-              .eq('id', variant.id)
-          }
-        }
-      }
+      await adjustQuotationVariantStock(supabase, existingQuotation.id, -1)
     }
 
     return true
@@ -96,21 +100,24 @@ export async function deleteQuotationInDB(id: string) {
   }
 
   const supabase = createClient(url, key)
-  
+
   try {
-    const isDbId = /^QT-\d+$/.test(id)
-    
-    if (isDbId) {
-      const qNum = parseInt(id.replace('QT-', '')) - 1000
-      if (!isNaN(qNum) && qNum > 0) {
-        const { error } = await supabase.from('quotations').delete().eq('quotation_number', qNum)
-        if (error) console.error('Error deleting quotation by number:', error)
-      }
-    } else if (id.length > 20) {
-      const { error } = await supabase.from('quotations').delete().eq('id', id)
-      if (error) console.error('Error deleting quotation by UUID:', error)
+    const existingQuotation = await findQuotationById(supabase, id)
+    if (!existingQuotation) {
+      return true
     }
-    
+
+    // Restore deducted stock if the deleted quotation had been Completed
+    if (existingQuotation.status === 'Completed') {
+      await adjustQuotationVariantStock(supabase, existingQuotation.id, 1)
+    }
+
+    const { error } = await supabase.from('quotations').delete().eq('id', existingQuotation.id)
+    if (error) {
+      console.error('Error deleting quotation:', error)
+      return false
+    }
+
     return true
   } catch (err) {
     console.error('Failed to delete quotation from Supabase:', err)

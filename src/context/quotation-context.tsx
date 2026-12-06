@@ -336,6 +336,8 @@ export function QuotationProvider({ children }: { children: ReactNode }) {
   }
 
   const deleteQuotation = async (id: string) => {
+    const targetQ = quotations.find(q => q.id === id)
+
     setQuotations(prev => {
       const updated = prev.filter(q => q.id !== id)
       try {
@@ -356,6 +358,9 @@ export function QuotationProvider({ children }: { children: ReactNode }) {
 
     try {
       await deleteQuotationInDB(id)
+      if (targetQ?.status === 'Completed') {
+        setTimeout(() => window.dispatchEvent(new Event('refresh_products_from_db')), 500)
+      }
     } catch {}
   }
 
