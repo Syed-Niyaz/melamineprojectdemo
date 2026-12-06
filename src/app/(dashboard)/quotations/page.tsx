@@ -27,14 +27,19 @@ function QuotationsContent() {
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
 
-  // Normalise context quotations to match the shape expected by this page
-  const quotations = allQuotations.map(q => ({
+  // Normalise context quotations while preserving full items, customer, and terms
+  const quotations = allQuotations.map((q: any) => ({
+    ...q,
     id: q.id,
-    customer: { name: q.customerName },
+    customer: q.customer || { name: q.customerName },
+    customerName: q.customerName || q.customer?.name || 'Customer',
     date: q.date,
     discount: q.discount,
+    subtotal: q.subtotal,
+    vat: q.vat_amount,
     grandTotal: q.grandTotal,
     status: q.status,
+    items: q.items || [],
   }))
 
   const filteredBySearch = quotations.filter(q =>

@@ -405,6 +405,7 @@ export async function fetchQuotationsFromDB() {
           productId: prod.id || variant.id,
           productName: prod.description || 'Product',
           color: colorName,
+          qty,
           quantity: qty,
           unitPrice: unitPrice,
           unit_price_snapshot: unitPrice,
