@@ -1,7 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
-import { fetchQuotationsFromDB } from '@/app/actions/quotation-actions'
+import { useQuotations, Quotation } from '@/context/quotation-context'
 
 export type NotificationType =
   | 'quotation_created'
@@ -46,7 +46,7 @@ function writeIdSet(storageKey: string, ids: Set<string>) {
   } catch {}
 }
 
-function mapQuotationToNotification(q: any): AppNotification | null {
+function mapQuotationToNotification(q: Quotation): AppNotification | null {
   const status = String(q.status || '')
   const qId = q.id
   const customer = q.customerName || 'Customer'
@@ -66,22 +66,6 @@ function mapQuotationToNotification(q: any): AppNotification | null {
       customerName: customer,
       salespersonName: salesperson,
       link: '/admin/approvals',
-      createdAt,
-      read: false,
-    }
-  }
-
-  if (status === 'Quotation Generated') {
-    return {
-      id: `notif-db-${qId}-${statusSlug}`,
-      type: 'quotation_created',
-      targetRole: 'admin',
-      title: 'New Quotation Generated',
-      message: `${salesperson} generated quotation ${qId} for ${customer} (SAR ${total}).`,
-      quotationId: qId,
-      customerName: customer,
-      salespersonName: salesperson,
-      link: `/admin/quotations/${qId}`,
       createdAt,
       read: false,
     }
@@ -135,7 +119,20 @@ function mapQuotationToNotification(q: any): AppNotification | null {
     }
   }
 
-  return null
+  // Every generated / sent / draft quotation notifies Admin
+  return {
+    id: `notif-db-${qId}-${statusSlug || 'generated'}`,
+    type: 'quotation_created',
+    targetRole: 'admin',
+    title: 'New Quotation Generated',
+    message: `${salesperson} generated quotation ${qId} for ${customer} (SAR ${total}).`,
+    quotationId: qId,
+    customerName: customer,
+    salespersonName: salesperson,
+    link: `/admin/quotations/${qId}`,
+    createdAt,
+    read: false,
+  }
 }
 
 type NotificationContextType = {
@@ -151,46 +148,28 @@ type NotificationContextType = {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined)
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
+  const { quotations } = useQuotations()
+  const [manualNotifications, setManualNotifications] = useState<AppNotification[]>([])
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
 
-  const syncNotifications = useCallback(async () => {
+  const rebuildNotifications = useCallback((qList: Quotation[], extraList: AppNotification[]) => {
     const readIds = readIdSet(READ_IDS_KEY)
     const deletedIds = readIdSet(DELETED_IDS_KEY)
-    const dbDerived: AppNotification[] = []
 
-    // 1. Derive live cross-device notifications from Supabase quotations
-    try {
-      const dbRes = await fetchQuotationsFromDB()
-      if (dbRes.success && Array.isArray(dbRes.quotations)) {
-        for (const q of dbRes.quotations) {
-          const mapped = mapQuotationToNotification(q)
-          if (mapped && !deletedIds.has(mapped.id)) {
-            dbDerived.push({
-              ...mapped,
-              read: readIds.has(mapped.id),
-            })
-          }
-        }
+    const dbDerived: AppNotification[] = []
+    for (const q of qList) {
+      const mapped = mapQuotationToNotification(q)
+      if (mapped && !deletedIds.has(mapped.id)) {
+        dbDerived.push({
+          ...mapped,
+          read: readIds.has(mapped.id),
+        })
       }
-    } catch (err) {
-      console.error('Error syncing notifications from Supabase:', err)
     }
 
-    // 2. Also fetch any local/server API notifications and merge without duplicating
-    let serverList: AppNotification[] = []
-    try {
-      const res = await fetch('/api/notifications')
-      if (res.ok) {
-        const data = await res.json()
-        if (Array.isArray(data?.notifications)) {
-          serverList = data.notifications
-        }
-      }
-    } catch {}
-
     const merged: AppNotification[] = [...dbDerived]
-    for (const sn of serverList) {
+    for (const sn of extraList) {
       if (deletedIds.has(sn.id)) continue
       const isDuplicateOfDb =
         sn.quotationId &&
@@ -204,14 +183,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
 
     merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-
     setNotifications(merged)
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify(merged))
     } catch {}
   }, [])
 
-  // Initial load and polling
+  // Rebuild whenever quotations from QuotationProvider update (every 5s poll + instant on create)
+  useEffect(() => {
+    rebuildNotifications(quotations, manualNotifications)
+  }, [quotations, manualNotifications, rebuildNotifications])
+
+  // Initial load from cache & /api/notifications
   useEffect(() => {
     try {
       const stored = localStorage.getItem(CACHE_KEY)
@@ -224,37 +207,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     } catch {}
     setIsLoaded(true)
 
-    syncNotifications()
-
-    // Poll every 5 seconds so Admin and Sales stay in sync across devices & Vercel
-    const pollInterval = setInterval(() => {
-      syncNotifications()
-    }, 5000)
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        syncNotifications()
-      }
-    }
-    window.addEventListener('visibilitychange', handleVisibility)
-    window.addEventListener('focus', handleVisibility)
-
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === CACHE_KEY && e.newValue) {
-        try {
-          setNotifications(JSON.parse(e.newValue))
-        } catch {}
-      }
-    }
-    window.addEventListener('storage', handleStorageChange)
-
-    return () => {
-      clearInterval(pollInterval)
-      window.removeEventListener('visibilitychange', handleVisibility)
-      window.removeEventListener('focus', handleVisibility)
-      window.removeEventListener('storage', handleStorageChange)
-    }
-  }, [syncNotifications])
+    fetch('/api/notifications')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (Array.isArray(data?.notifications)) {
+          setManualNotifications(data.notifications)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (isLoaded) {
@@ -271,7 +232,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
       read: false,
     }
-    setNotifications(prev => {
+    setManualNotifications(prev => {
       const withoutDup = n.quotationId
         ? prev.filter(existing => !(existing.quotationId === n.quotationId && existing.type === n.type))
         : prev
