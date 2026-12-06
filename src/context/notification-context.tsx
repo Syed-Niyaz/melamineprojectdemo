@@ -1,7 +1,7 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
+import { fetchQuotationsFromDB } from '@/app/actions/quotation-actions'
 
 export type NotificationType =
   | 'quotation_created'
@@ -25,60 +25,118 @@ export type AppNotification = {
   read: boolean
 }
 
-const INITIAL_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: 'notif-1',
-    type: 'pending_approval',
-    targetRole: 'admin',
-    title: 'Discount Approval Required',
-    message: 'Ahmad Al Rashid requested a 28% discount on Quotation QT-1005 for Al Safa Trading (SAR 14,200.00).',
-    quotationId: 'QT-1005',
-    customerName: 'Al Safa Trading',
-    salespersonName: 'Ahmad Al Rashid',
-    link: '/admin/approvals',
-    createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-    read: false,
-  },
-  {
-    id: 'notif-2',
-    type: 'quotation_created',
-    targetRole: 'admin',
-    title: 'New Quotation Created',
-    message: 'Sarah Chen created new quotation QT-1008 for Al Fanar Ceramics (SAR 18,400.00).',
-    quotationId: 'QT-1008',
-    customerName: 'Al Fanar Ceramics',
-    salespersonName: 'Sarah Chen',
-    link: '/admin/quotations',
-    createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-    read: false,
-  },
-  {
-    id: 'notif-3',
-    type: 'quotation_completed',
-    targetRole: 'admin',
-    title: 'Order Completed',
-    message: 'Quotation QT-1002 for Saudi Ceramic Co. has been marked as Completed (SAR 8,900.00).',
-    quotationId: 'QT-1002',
-    customerName: 'Saudi Ceramic Co.',
-    salespersonName: 'Marcus Johnson',
-    link: '/admin/analytics/status/completed',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
-    read: true,
-  },
-  {
-    id: 'notif-4',
-    type: 'quotation_approved',
-    targetRole: 'salesperson',
-    title: 'Quotation Approved by Admin',
-    message: 'Admin accepted quotation QT-1005 for Al Safa Trading. You can now send it to the client.',
-    quotationId: 'QT-1005',
-    customerName: 'Al Safa Trading',
-    salespersonName: 'Ahmad Al Rashid',
-    link: '/quotations',
-    createdAt: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
-    read: false,
-  },
-]
+const READ_IDS_KEY = 'notif_read_ids_v1'
+const DELETED_IDS_KEY = 'notif_deleted_ids_v1'
+const CACHE_KEY = 'global_notifications_v2'
+
+function readIdSet(storageKey: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr)) return new Set(arr)
+    }
+  } catch {}
+  return new Set()
+}
+
+function writeIdSet(storageKey: string, ids: Set<string>) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(Array.from(ids)))
+  } catch {}
+}
+
+function mapQuotationToNotification(q: any): AppNotification | null {
+  const status = String(q.status || '')
+  const qId = q.id
+  const customer = q.customerName || 'Customer'
+  const salesperson = q.salesperson || 'Salesperson'
+  const total = Number(q.grandTotal || 0).toFixed(2)
+  const createdAt = q.created_at || new Date().toISOString()
+  const statusSlug = status.toLowerCase().replace(/\s+/g, '_')
+
+  if (status === 'Pending Approval') {
+    return {
+      id: `notif-db-${qId}-${statusSlug}`,
+      type: 'pending_approval',
+      targetRole: 'admin',
+      title: 'Discount Approval Required',
+      message: `${salesperson} requested approval (${q.discount || 0}% discount) on ${qId} for ${customer} (SAR ${total}).`,
+      quotationId: qId,
+      customerName: customer,
+      salespersonName: salesperson,
+      link: '/admin/approvals',
+      createdAt,
+      read: false,
+    }
+  }
+
+  if (status === 'Quotation Generated') {
+    return {
+      id: `notif-db-${qId}-${statusSlug}`,
+      type: 'quotation_created',
+      targetRole: 'admin',
+      title: 'New Quotation Generated',
+      message: `${salesperson} generated quotation ${qId} for ${customer} (SAR ${total}).`,
+      quotationId: qId,
+      customerName: customer,
+      salespersonName: salesperson,
+      link: `/admin/quotations/${qId}`,
+      createdAt,
+      read: false,
+    }
+  }
+
+  if (status === 'Admin Accepted' || status === 'Approved') {
+    return {
+      id: `notif-db-${qId}-${statusSlug}`,
+      type: 'quotation_approved',
+      targetRole: 'salesperson',
+      title: 'Quotation Approved by Admin',
+      message: `Admin approved quotation ${qId} for ${customer}. You can now send it to the client.`,
+      quotationId: qId,
+      customerName: customer,
+      salespersonName: salesperson,
+      link: '/quotations',
+      createdAt,
+      read: false,
+    }
+  }
+
+  if (status === 'Rejected') {
+    return {
+      id: `notif-db-${qId}-${statusSlug}`,
+      type: 'quotation_rejected',
+      targetRole: 'salesperson',
+      title: 'Quotation Rejected',
+      message: `Admin rejected quotation ${qId} for ${customer}. Please review and adjust.`,
+      quotationId: qId,
+      customerName: customer,
+      salespersonName: salesperson,
+      link: '/quotations',
+      createdAt,
+      read: false,
+    }
+  }
+
+  if (status === 'Completed') {
+    return {
+      id: `notif-db-${qId}-${statusSlug}`,
+      type: 'quotation_completed',
+      targetRole: 'all',
+      title: 'Order Completed',
+      message: `Quotation ${qId} for ${customer} (SAR ${total}) has been marked as Completed.`,
+      quotationId: qId,
+      customerName: customer,
+      salespersonName: salesperson,
+      link: '/quotations',
+      createdAt,
+      read: false,
+    }
+  }
+
+  return null
+}
 
 type NotificationContextType = {
   notifications: AppNotification[]
@@ -96,160 +154,115 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
 
-  // Fetch notifications from server persistent store (/api/notifications)
-  const fetchNotificationsFromServer = React.useCallback(async () => {
+  const syncNotifications = useCallback(async () => {
+    const readIds = readIdSet(READ_IDS_KEY)
+    const deletedIds = readIdSet(DELETED_IDS_KEY)
+    const dbDerived: AppNotification[] = []
+
+    // 1. Derive live cross-device notifications from Supabase quotations
+    try {
+      const dbRes = await fetchQuotationsFromDB()
+      if (dbRes.success && Array.isArray(dbRes.quotations)) {
+        for (const q of dbRes.quotations) {
+          const mapped = mapQuotationToNotification(q)
+          if (mapped && !deletedIds.has(mapped.id)) {
+            dbDerived.push({
+              ...mapped,
+              read: readIds.has(mapped.id),
+            })
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error syncing notifications from Supabase:', err)
+    }
+
+    // 2. Also fetch any local/server API notifications and merge without duplicating
+    let serverList: AppNotification[] = []
     try {
       const res = await fetch('/api/notifications')
       if (res.ok) {
         const data = await res.json()
-        if (data?.notifications && Array.isArray(data.notifications) && data.notifications.length > 0) {
-          setNotifications(data.notifications)
-          try {
-            localStorage.setItem('global_notifications_v2', JSON.stringify(data.notifications))
-          } catch {}
+        if (Array.isArray(data?.notifications)) {
+          serverList = data.notifications
         }
       }
-    } catch (err) {
-      console.error('Error fetching notifications from server API:', err)
+    } catch {}
+
+    const merged: AppNotification[] = [...dbDerived]
+    for (const sn of serverList) {
+      if (deletedIds.has(sn.id)) continue
+      const isDuplicateOfDb =
+        sn.quotationId &&
+        dbDerived.some(dn => dn.quotationId === sn.quotationId && dn.type === sn.type)
+      if (!isDuplicateOfDb && !merged.some(m => m.id === sn.id)) {
+        merged.push({
+          ...sn,
+          read: sn.read || readIds.has(sn.id),
+        })
+      }
     }
+
+    merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+    setNotifications(merged)
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(merged))
+    } catch {}
   }, [])
 
   // Initial load and polling
   useEffect(() => {
-    // 1. Initial load from local storage
-    const stored = localStorage.getItem('global_notifications_v2')
-    if (stored) {
-      try {
-        setNotifications(JSON.parse(stored))
-      } catch {
-        setNotifications(INITIAL_NOTIFICATIONS)
+    try {
+      const stored = localStorage.getItem(CACHE_KEY)
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed)) {
+          setNotifications(parsed)
+        }
       }
-    } else {
-      setNotifications(INITIAL_NOTIFICATIONS)
-      localStorage.setItem('global_notifications_v2', JSON.stringify(INITIAL_NOTIFICATIONS))
-    }
+    } catch {}
     setIsLoaded(true)
 
-    // 2. Fetch fresh notifications from server
-    fetchNotificationsFromServer()
+    syncNotifications()
 
-    // 3. Poll server every 3 seconds so different devices (Admin PC vs Salesperson Laptop) stay in sync!
+    // Poll every 5 seconds so Admin and Sales stay in sync across devices & Vercel
     const pollInterval = setInterval(() => {
-      fetchNotificationsFromServer()
-    }, 3000)
+      syncNotifications()
+    }, 5000)
 
-    // 4. Sync immediately when window is refocused or visible
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        fetchNotificationsFromServer()
+        syncNotifications()
       }
     }
     window.addEventListener('visibilitychange', handleVisibility)
     window.addEventListener('focus', handleVisibility)
 
-    // 5. Sync across tabs
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'global_notifications_v2' && e.newValue) {
+      if (e.key === CACHE_KEY && e.newValue) {
         try {
           setNotifications(JSON.parse(e.newValue))
         } catch {}
       }
     }
-
     window.addEventListener('storage', handleStorageChange)
+
     return () => {
       clearInterval(pollInterval)
       window.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('focus', handleVisibility)
       window.removeEventListener('storage', handleStorageChange)
     }
-  }, [fetchNotificationsFromServer])
+  }, [syncNotifications])
 
-  // Sync to local storage
   useEffect(() => {
     if (isLoaded) {
-      localStorage.setItem('global_notifications_v2', JSON.stringify(notifications))
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(notifications))
+      } catch {}
     }
   }, [notifications, isLoaded])
-
-  // Realtime Supabase Listener for live database activity
-  useEffect(() => {
-    const supabase = createClient()
-    if (!supabase) return
-
-    const channel = supabase
-      .channel('realtime_notifications_feed')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'quotations' },
-        (payload: any) => {
-          const newQ = payload.new
-          const qNumber = newQ.quotation_number ? `QT-${1000 + newQ.quotation_number}` : 'New Quotation'
-
-          if (newQ.status === 'Pending Approval' || Number(newQ.discount_total) > 10) {
-            addNotification({
-              type: 'pending_approval',
-              targetRole: 'admin',
-              title: 'Discount Approval Required',
-              message: `A salesperson requested an approval for ${qNumber} (SAR ${Number(newQ.grand_total).toFixed(2)}).`,
-              quotationId: qNumber,
-              link: '/admin/approvals',
-            })
-          } else {
-            addNotification({
-              type: 'quotation_created',
-              targetRole: 'admin',
-              title: 'New Quotation Generated',
-              message: `New quotation ${qNumber} generated for SAR ${Number(newQ.grand_total).toFixed(2)}.`,
-              quotationId: qNumber,
-              link: '/admin/quotations',
-            })
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'quotations' },
-        (payload: any) => {
-          const updatedQ = payload.new
-          const qNumber = updatedQ.quotation_number ? `QT-${1000 + updatedQ.quotation_number}` : 'Quotation'
-
-          if (updatedQ.status === 'Approved' || updatedQ.status === 'Admin Accepted') {
-            addNotification({
-              type: 'quotation_approved',
-              targetRole: 'salesperson',
-              title: 'Quotation Approved by Admin',
-              message: `Quotation ${qNumber} was approved. You can now send it to the customer.`,
-              quotationId: qNumber,
-              link: '/quotations',
-            })
-          } else if (updatedQ.status === 'Rejected') {
-            addNotification({
-              type: 'quotation_rejected',
-              targetRole: 'salesperson',
-              title: 'Quotation Discount Rejected',
-              message: `Quotation ${qNumber} was rejected by Admin. Please adjust terms.`,
-              quotationId: qNumber,
-              link: '/quotations',
-            })
-          } else if (updatedQ.status === 'Completed') {
-            addNotification({
-              type: 'quotation_completed',
-              targetRole: 'all',
-              title: 'Order Finalized & Completed',
-              message: `Quotation ${qNumber} has been finalized and fulfilled.`,
-              quotationId: qNumber,
-              link: '/quotations',
-            })
-          }
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [])
 
   const addNotification = (n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) => {
     const newNotif: AppNotification = {
@@ -258,18 +271,25 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
       read: false,
     }
-    // 1. Optimistic UI update
-    setNotifications(prev => [newNotif, ...prev])
+    setNotifications(prev => {
+      const withoutDup = n.quotationId
+        ? prev.filter(existing => !(existing.quotationId === n.quotationId && existing.type === n.type))
+        : prev
+      return [newNotif, ...withoutDup]
+    })
 
-    // 2. Persist to server API so other devices receive it immediately!
     fetch('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'add', notification: newNotif }),
-    }).catch(err => console.error('Error saving notification to server API:', err))
+    }).catch(() => {})
   }
 
   const markAsRead = (id: string) => {
+    const readIds = readIdSet(READ_IDS_KEY)
+    readIds.add(id)
+    writeIdSet(READ_IDS_KEY, readIds)
+
     setNotifications(prev =>
       prev.map(n => (n.id === id ? { ...n, read: true } : n))
     )
@@ -277,43 +297,62 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'markAsRead', id }),
-    }).catch(err => console.error('Error updating notification on server API:', err))
+    }).catch(() => {})
   }
 
   const markAllAsRead = (role: 'admin' | 'salesperson') => {
+    const readIds = readIdSet(READ_IDS_KEY)
     setNotifications(prev =>
       prev.map(n => {
         if (n.targetRole === role || n.targetRole === 'all') {
+          readIds.add(n.id)
           return { ...n, read: true }
         }
         return n
       })
     )
+    writeIdSet(READ_IDS_KEY, readIds)
+
     fetch('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'markAllAsRead', role }),
-    }).catch(err => console.error('Error updating notifications on server API:', err))
+    }).catch(() => {})
   }
 
   const deleteNotification = (id: string) => {
+    const deletedIds = readIdSet(DELETED_IDS_KEY)
+    deletedIds.add(id)
+    writeIdSet(DELETED_IDS_KEY, deletedIds)
+
     setNotifications(prev => prev.filter(n => n.id !== id))
     fetch('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'delete', id }),
-    }).catch(err => console.error('Error deleting notification on server API:', err))
+    }).catch(() => {})
   }
 
   const clearAll = (role: 'admin' | 'salesperson') => {
-    setNotifications(prev =>
-      prev.filter(n => n.targetRole !== role && n.targetRole !== 'all')
-    )
+    const deletedIds = readIdSet(DELETED_IDS_KEY)
+    setNotifications(prev => {
+      const remaining: AppNotification[] = []
+      for (const n of prev) {
+        if (n.targetRole === role || n.targetRole === 'all') {
+          deletedIds.add(n.id)
+        } else {
+          remaining.push(n)
+        }
+      }
+      return remaining
+    })
+    writeIdSet(DELETED_IDS_KEY, deletedIds)
+
     fetch('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'clearAll', role }),
-    }).catch(err => console.error('Error clearing notifications on server API:', err))
+    }).catch(() => {})
   }
 
   const unreadCount = (role: 'admin' | 'salesperson') => {

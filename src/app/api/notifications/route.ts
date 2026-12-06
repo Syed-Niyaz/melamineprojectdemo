@@ -88,15 +88,15 @@ function getStoredNotifications(): AppNotification[] {
       fs.mkdirSync(DATA_DIR, { recursive: true })
     }
     if (!fs.existsSync(NOTIFICATIONS_FILE)) {
-      fs.writeFileSync(NOTIFICATIONS_FILE, JSON.stringify(INITIAL_NOTIFICATIONS, null, 2), 'utf-8')
-      return INITIAL_NOTIFICATIONS
+      fs.writeFileSync(NOTIFICATIONS_FILE, JSON.stringify([], null, 2), 'utf-8')
+      return []
     }
     const content = fs.readFileSync(NOTIFICATIONS_FILE, 'utf-8')
     const parsed = JSON.parse(content)
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       return parsed
     }
-    return INITIAL_NOTIFICATIONS
+    return []
   } catch (err) {
     console.error('Error reading notifications.json:', err)
     return INITIAL_NOTIFICATIONS
