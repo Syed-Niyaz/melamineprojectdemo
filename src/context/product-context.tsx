@@ -8,6 +8,7 @@ import {
   updateProductInDB,
   deleteProductInDB,
   addVariantToDB,
+  deductStockInDB,
 } from '@/app/actions/product-actions'
 
 export type { Product, ProductVariant }
@@ -118,8 +119,12 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
         }
       } catch {}
     }
+    const handleRefreshEvent = () => {
+      fetchProductsFromSupabase()
+    }
     window.addEventListener('storage', handleSync)
     window.addEventListener('stock_updated', handleSync)
+    window.addEventListener('refresh_products_from_db', handleRefreshEvent)
 
     return () => {
       clearInterval(pollInterval)
@@ -127,6 +132,7 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', handleVisibility)
       window.removeEventListener('storage', handleSync)
       window.removeEventListener('stock_updated', handleSync)
+      window.removeEventListener('refresh_products_from_db', handleRefreshEvent)
     }
   }, [fetchProductsFromSupabase])
 
@@ -300,6 +306,12 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
       })
     } catch (e) {
       console.error('Failed to deduct stock on server API:', e)
+    }
+
+    try {
+      await deductStockInDB(productId, color, qty)
+    } catch (e) {
+      console.error('Failed to deduct stock in Supabase DB:', e)
     }
   }
 

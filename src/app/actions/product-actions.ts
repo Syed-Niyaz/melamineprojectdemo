@@ -51,6 +51,24 @@ export async function fetchProductsFromDB(): Promise<{ success: boolean; product
       return { success: true, products: [] }
     }
 
+    // Aggregate total sold quantity per variant from Completed quotations
+    const salesByVariantId: Record<string, number> = {}
+    try {
+      const { data: soldItems } = await supabase
+        .from('quotation_items')
+        .select('product_variant_id, quantity, quotations!inner(status)')
+        .eq('quotations.status', 'Completed')
+
+      if (soldItems) {
+        for (const row of soldItems as any[]) {
+          if (row.product_variant_id) {
+            salesByVariantId[row.product_variant_id] =
+              (salesByVariantId[row.product_variant_id] || 0) + (Number(row.quantity) || 0)
+          }
+        }
+      }
+    } catch {}
+
     const formatted: Product[] = dbProducts.map((p: any) => {
       const initMatch = INITIAL_PRODUCTS.find(ip => ip.sku === p.item_no || ip.name_en === p.description)
       const firstVariantImg = p.product_variants?.find((v: any) => v.image_url)?.image_url
@@ -72,7 +90,7 @@ export async function fetchProductsFromDB(): Promise<{ success: boolean; product
               id: v.id,
               color: v.color,
               stock: Number(v.stock_quantity) || 0,
-              sales: 0,
+              sales: salesByVariantId[v.id] || 0,
               image_url: v.image_url || undefined,
             }))
           : (initMatch?.variants || [
@@ -312,5 +330,50 @@ export async function deleteProductInDB(productId: string, sku?: string): Promis
   } catch (err: any) {
     console.error('deleteProductInDB error:', err)
     return { success: false, error: err?.message || 'Failed to delete product' }
+  }
+}
+
+/**
+ * Deduct stock for a specific product variant in Supabase.
+ */
+export async function deductStockInDB(
+  productIdOrSku: string,
+  color: string,
+  qty: number
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = getAdminClient()
+  if (!supabase) return { success: false, error: 'Missing Supabase configuration' }
+
+  try {
+    let productId = isUuid(productIdOrSku) ? productIdOrSku : null
+    if (!productId) {
+      const { data: found } = await supabase
+        .from('products')
+        .select('id')
+        .eq('item_no', productIdOrSku)
+        .maybeSingle()
+      productId = found?.id || null
+    }
+    if (!productId) return { success: false, error: 'Product not found' }
+
+    const { data: variant } = await supabase
+      .from('product_variants')
+      .select('id, stock_quantity')
+      .eq('product_id', productId)
+      .ilike('color', color)
+      .maybeSingle()
+
+    if (!variant) return { success: false, error: 'Variant not found' }
+
+    const newStock = Math.max(0, (Number(variant.stock_quantity) || 0) - Number(qty))
+    const { error } = await supabase
+      .from('product_variants')
+      .update({ stock_quantity: newStock })
+      .eq('id', variant.id)
+
+    if (error) return { success: false, error: error.message }
+    return { success: true }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to deduct stock' }
   }
 }

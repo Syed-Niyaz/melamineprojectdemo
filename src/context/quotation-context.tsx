@@ -233,6 +233,8 @@ export function QuotationProvider({ children }: { children: ReactNode }) {
   }
 
   const updateStatus = async (id: string, status: string) => {
+    const previousStatus = quotations.find(q => q.id === id)?.status
+
     // 1. Optimistic UI update
     setQuotations(prev => {
       const updated = prev.map(q => q.id === id ? { ...q, status } : q)
@@ -253,15 +255,17 @@ export function QuotationProvider({ children }: { children: ReactNode }) {
       console.error('Failed to update quotation status on server API:', e)
     }
 
-    // 3. Call server action for Supabase DB, then refresh from DB so both sides are in sync
+    // 3. Call server action for Supabase DB, then refresh quotations & live product stock
     try {
       await updateQuotationStatusInDB(id, status)
-      // Re-fetch from Supabase so the latest DB state is reflected immediately
       setTimeout(() => fetchQuotationsFromSupabase(), 500)
+      if (status === 'Completed') {
+        setTimeout(() => window.dispatchEvent(new Event('refresh_products_from_db')), 600)
+      }
     } catch {}
 
-    // 4. Deduct stock when Quotation is Completed
-    if (status === 'Completed' || status === 'Customer Accepted') {
+    // 4. Deduct stock in local server API when Quotation is Completed (skip if already Completed)
+    if ((status === 'Completed' || status === 'Customer Accepted') && previousStatus !== status) {
       const quotation = quotations.find(q => q.id === id)
       if (quotation?.items && quotation.items.length > 0) {
         for (const item of quotation.items) {

@@ -15,21 +15,70 @@ export async function updateQuotationStatusInDB(id: string, status: string) {
   const supabase = createClient(url, key)
   
   try {
-    // Check if id is in QT-XXXX format (e.g., QT-1005)
+    // Locate the quotation row by QT-XXXX number or UUID
     const isDbId = /^QT-\d+$/.test(id)
-    
+    let existingQuotation: { id: string; status: string } | null = null
+
     if (isDbId) {
       const qNum = parseInt(id.replace('QT-', '')) - 1000
       if (!isNaN(qNum) && qNum > 0) {
-        const { error } = await supabase.from('quotations').update({ status }).eq('quotation_number', qNum)
-        if (error) console.error('Error updating quotation by number:', error)
+        const { data } = await supabase
+          .from('quotations')
+          .select('id, status')
+          .eq('quotation_number', qNum)
+          .maybeSingle()
+        existingQuotation = data
       }
     } else if (id.length > 20) {
-      // UUID format
-      const { error } = await supabase.from('quotations').update({ status }).eq('id', id)
-      if (error) console.error('Error updating quotation by UUID:', error)
+      const { data } = await supabase
+        .from('quotations')
+        .select('id, status')
+        .eq('id', id)
+        .maybeSingle()
+      existingQuotation = data
     }
-    
+
+    if (!existingQuotation) {
+      return false
+    }
+
+    const { error } = await supabase
+      .from('quotations')
+      .update({ status })
+      .eq('id', existingQuotation.id)
+
+    if (error) {
+      console.error('Error updating quotation status:', error)
+      return false
+    }
+
+    // Deduct stock from product_variants when transitioning into Completed (prevent double deduction)
+    if (status === 'Completed' && existingQuotation.status !== 'Completed') {
+      const { data: items } = await supabase
+        .from('quotation_items')
+        .select('product_variant_id, quantity')
+        .eq('quotation_id', existingQuotation.id)
+
+      if (items && items.length > 0) {
+        for (const item of items) {
+          if (!item.product_variant_id || !item.quantity) continue
+          const { data: variant } = await supabase
+            .from('product_variants')
+            .select('id, stock_quantity')
+            .eq('id', item.product_variant_id)
+            .maybeSingle()
+
+          if (variant) {
+            const newStock = Math.max(0, (Number(variant.stock_quantity) || 0) - Number(item.quantity))
+            await supabase
+              .from('product_variants')
+              .update({ stock_quantity: newStock })
+              .eq('id', variant.id)
+          }
+        }
+      }
+    }
+
     return true
   } catch (err) {
     console.error('Failed to update quotation status in Supabase:', err)
