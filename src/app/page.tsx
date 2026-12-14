@@ -1,15 +1,16 @@
 import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { getCurrentProfile } from '@/lib/supabase/auth'
 
 export default async function Home() {
-  const cookieStore = await cookies()
-  const demoRole = cookieStore.get('demo_role')?.value
+  const profile = await getCurrentProfile()
 
-  if (demoRole === 'admin') {
-    redirect('/admin')
-  } else if (demoRole === 'salesperson') {
-    redirect('/dashboard')
+  if (!profile) {
+    redirect('/login')
   }
 
-  redirect('/login')
+  if (profile.role === 'admin') {
+    redirect('/admin')
+  }
+
+  redirect('/dashboard')
 }

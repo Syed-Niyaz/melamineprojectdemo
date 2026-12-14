@@ -12,8 +12,6 @@ import { useCustomers } from '@/context/customer-context'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
-const DEMO_MODE = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
 export default function NewCustomerPage() {
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
@@ -25,35 +23,18 @@ export default function NewCustomerPage() {
     e.preventDefault()
     setIsLoading(true)
     const formData = new FormData(e.currentTarget)
-    if (!DEMO_MODE) {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      await supabase.from('customers').insert({
-        name: formData.get('name'),
-        address: formData.get('address'),
-        mobile_no: formData.get('mobile_no'),
-        email: formData.get('email'),
-        account_dept_phone: formData.get('account_dept_phone'),
-        account_dept_email: formData.get('account_dept_email'),
-        vat_no: formData.get('vat_no'),
-        cr_no: formData.get('cr_no'),
-        created_by: user?.id,
-      })
-    } else {
-      // Demo mode: save to global context
-      addCustomer({
-        id: `CUST-${Math.floor(Math.random() * 10000)}`,
-        name: formData.get('name') as string,
-        nameAr: formData.get('nameAr') as string || formData.get('name') as string,
-        contact_person: formData.get('contact_person') as string || 'Unknown',
-        mobile_no: formData.get('mobile_no') as string,
-        email: formData.get('email') as string,
-        address: formData.get('address') as string,
-        vat_no: formData.get('vat_no') as string,
-        cr_no: formData.get('cr_no') as string,
-        orders: 0
-      })
-    }
+    await addCustomer({
+      id: `CUST-${Date.now()}`,
+      name: formData.get('name') as string,
+      nameAr: (formData.get('nameAr') as string) || (formData.get('name') as string),
+      contact_person: (formData.get('contact_person') as string) || (formData.get('name') as string) || 'Customer',
+      mobile_no: formData.get('mobile_no') as string,
+      email: formData.get('email') as string,
+      address: formData.get('address') as string,
+      vat_no: formData.get('vat_no') as string,
+      cr_no: formData.get('cr_no') as string,
+      orders: 0,
+    })
     router.push('/customers')
   }
 

@@ -75,51 +75,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    // 1. If demo_role cookie exists, activate demo session immediately without waiting for Supabase
-    const isClient = typeof document !== 'undefined'
-    const demoRole = isClient ? document.cookie.split('; ').find(r => r.startsWith('demo_role='))?.split('=')[1] : null
-    if (demoRole) {
-      const resolvedRole: UserRole = demoRole === 'admin' ? 'admin' : 'salesperson'
-      setProfile({
-        id: 'demo-user-id',
-        full_name: resolvedRole === 'admin' ? 'Abdul Khabeer' : 'Ahmad Al Rashid',
-        email: resolvedRole === 'admin' ? 'admin@melamine.com' : 'sales@melamine.com',
-        role: resolvedRole,
-      })
-      setLoading(false)
-      return
-    }
-
     const supabase = createClient()
     if (!supabase) {
-      // Demo / fallback mode
-      const isClient = typeof document !== 'undefined'
-      const demoRole = isClient ? document.cookie.split('; ').find(r => r.startsWith('demo_role='))?.split('=')[1] : null
-      const resolvedRole: UserRole = demoRole === 'admin' ? 'admin' : 'salesperson'
-      
-      setProfile({
-        id: 'demo-user-id',
-        full_name: resolvedRole === 'admin' ? 'Abdul Khabeer' : 'Ahmad Al Rashid',
-        email: resolvedRole === 'admin' ? 'admin@melamine.com' : 'sales@melamine.com',
-        role: resolvedRole,
-      })
       setLoading(false)
       return
     }
 
     let isMounted = true
-
-    const setDemoFallbackProfile = () => {
-      const isClient = typeof document !== 'undefined'
-      const demoRole = isClient ? document.cookie.split('; ').find(r => r.startsWith('demo_role='))?.split('=')[1] : null
-      const resolvedRole: UserRole = demoRole === 'admin' ? 'admin' : 'salesperson'
-      setProfile({
-        id: 'demo-user-id',
-        full_name: resolvedRole === 'admin' ? 'Abdul Khabeer' : 'Ahmad Al Rashid',
-        email: resolvedRole === 'admin' ? 'admin@melamine.com' : 'sales@melamine.com',
-        role: resolvedRole,
-      })
-    }
 
     // Get initial session
     supabase.auth.getUser().then(async (res: { data: { user: User | null } }) => {
@@ -129,12 +91,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (initialUser) {
         await fetchProfile(initialUser)
       } else {
-        setDemoFallbackProfile()
+        setProfile(null)
       }
       if (isMounted) setLoading(false)
     }).catch(() => {
       if (!isMounted) return
-      setDemoFallbackProfile()
+      setUser(null)
+      setProfile(null)
       setLoading(false)
     })
 
@@ -146,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (currentUser) {
         await fetchProfile(currentUser)
       } else {
-        setDemoFallbackProfile()
+        setProfile(null)
       }
       if (isMounted) setLoading(false)
     })
@@ -159,22 +122,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = async () => {
     setLoading(true)
-    if (typeof document !== 'undefined') {
-      document.cookie = 'demo_role=; path=/; max-age=0'
-    }
     await signOutAction()
   }
 
   const role: UserRole = profile?.role || 'salesperson'
-  const displayName = profile?.full_name || user?.email?.split('@')[0] || (role === 'admin' ? 'Abdul Khabeer' : 'Ahmad Al Rashid')
-  
+  const displayName = profile?.full_name || user?.email?.split('@')[0] || 'User'
+
   // Calculate user initials
   const initials = displayName
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
     .map(w => w[0]?.toUpperCase())
-    .join('') || (role === 'admin' ? 'AK' : 'AR')
+    .join('') || 'U'
 
   const displayRole = role === 'admin' ? 'Administrator' : 'Sales Representative'
 

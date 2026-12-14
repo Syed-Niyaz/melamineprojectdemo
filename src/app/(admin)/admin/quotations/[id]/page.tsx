@@ -60,8 +60,9 @@ export default function QuotationDetailsPage({ params }: { params: Promise<{ id:
     date: ctxQuotation?.date ?? '18 Dec 2026',
     salesperson: ctxQuotation?.salesperson ?? 'Ahmad Al Rashid',
     discount: ctxQuotation?.discount ?? 0,
+    discountTotal: ctxQuotation?.discount_total ?? 0,
     subtotal: ctxQuotation?.subtotal || (ctxQuotation?.grandTotal ?? 143.75) / 1.15,
-    vat: ctxQuotation?.vat_amount || ((ctxQuotation?.grandTotal ?? 143.75) / 1.15) * 0.15,
+    vat: ctxQuotation?.vat_amount ?? ((ctxQuotation?.grandTotal ?? 143.75) / 1.15) * 0.15,
     grandTotal: ctxQuotation?.grandTotal ?? 143.75,
     remarks: ctxQuotation?.remarks ?? '',
     items: ctxQuotation?.items ?? [
@@ -357,7 +358,11 @@ export default function QuotationDetailsPage({ params }: { params: Promise<{ id:
             <tbody className="divide-y divide-slate-50">
               {quotationData.items.map((item: any, idx: number) => {
                 const itemQty = item.qty || item.quantity || 1
-                const itemPrice = Number(item.price || item.unitPrice || item.unit_price_snapshot || item.product?.price_bw || 0)
+                const isBW = (item.color || '').toUpperCase() === 'BLACK' || (item.color || '').toUpperCase() === 'WHITE'
+                const colorFallback = isBW
+                  ? (item.product?.price_bw ?? item.product?.price ?? 0)
+                  : (item.product?.price_colored ?? item.product?.price_bw ?? item.product?.price ?? 0)
+                const itemPrice = Number(item.price || item.unitPrice || item.unit_price_snapshot || colorFallback || 0)
                 const itemDiscount = Number(item.discount || item.discount_percentage || 0)
                 const itemAmount = Number(item.amount || item.line_amount || (itemPrice * itemQty * (1 - itemDiscount / 100)))
                 return (
@@ -384,6 +389,12 @@ export default function QuotationDetailsPage({ params }: { params: Promise<{ id:
             <span>Subtotal</span>
             <span className="font-semibold text-slate-800">SAR {quotationData.subtotal.toFixed(2)}</span>
           </div>
+          {quotationData.discountTotal > 0 && (
+            <div className="flex justify-between w-64 text-amber-600">
+              <span>Discount</span>
+              <span className="font-semibold">- SAR {quotationData.discountTotal.toFixed(2)}</span>
+            </div>
+          )}
           <div className="flex justify-between w-64 text-slate-600">
             <span>VAT (15%)</span>
             <span className="font-semibold text-slate-800">SAR {quotationData.vat.toFixed(2)}</span>

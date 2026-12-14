@@ -42,36 +42,6 @@ export type Quotation = {
   created_at?: string
 }
 
-const INITIAL_QUOTATIONS: Quotation[] = [
-  {
-    id: 'QT-1001',
-    customerName: 'Al Muhaidib Kitchens',
-    salesperson: 'Ahmad Al Rashid',
-    date: '2026-09-10',
-    discount: 5,
-    grandTotal: 14500.00,
-    status: 'Completed',
-  },
-  {
-    id: 'QT-1002',
-    customerName: 'Raha Kitchen Solutions',
-    salesperson: 'Ahmad Al Rashid',
-    date: '2026-09-11',
-    discount: 8,
-    grandTotal: 8900.00,
-    status: 'Pending Approval',
-  },
-  {
-    id: 'QT-1003',
-    customerName: 'Eastern Kitchens Factory',
-    salesperson: 'Abdul Khabeer',
-    date: '2026-09-12',
-    discount: 0,
-    grandTotal: 22300.00,
-    status: 'Approved',
-  },
-]
-
 type QuotationContextType = {
   quotations: Quotation[]
   addQuotation: (q: Quotation) => Promise<void>
@@ -105,35 +75,20 @@ export function QuotationProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const fetchQuotationsFromSupabase = useCallback(async () => {
-    // Always fetch from Supabase DB via Server Action — works cross-device & in demo mode
     try {
       const dbRes = await fetchQuotationsFromDB()
-      if (dbRes.success && dbRes.quotations && dbRes.quotations.length > 0) {
+      if (dbRes.success && Array.isArray(dbRes.quotations)) {
         const formatted = dbRes.quotations as Quotation[]
-        let merged = formatted
+        setQuotations(formatted)
         try {
-          const currentLocal = JSON.parse(localStorage.getItem('global_quotations_v2') || '[]')
-          if (Array.isArray(currentLocal) && currentLocal.length > 0) {
-            const extraLocal = currentLocal.filter((lq: Quotation) =>
-              !formatted.some(fq => fq.id === lq.id)
-            )
-            merged = [...formatted, ...extraLocal]
-          }
-        } catch {}
-
-        setQuotations(merged)
-        try {
-          localStorage.setItem('global_quotations_v2', JSON.stringify(merged))
+          localStorage.setItem('global_quotations_v2', JSON.stringify(formatted))
         } catch {}
         return
       }
     } catch (err) {
       console.error('Error fetching quotations from Supabase:', err)
     }
-
-    // Fallback: fetch from local server JSON (when Supabase has 0 rows or is unreachable)
-    await fetchQuotationsFromServer()
-  }, [fetchQuotationsFromServer])
+  }, [])
 
   useEffect(() => {
     // 1. Initial load from local storage (instant render)
@@ -222,6 +177,22 @@ export function QuotationProvider({ children }: { children: ReactNode }) {
     try {
       const dbResult = await saveQuotationToDB(q)
       if (dbResult?.success) {
+        // Replace temporary client ID (QT-2026-xxxx) with the canonical DB ID (QT-10xx) to avoid duplicate rows
+        if (dbResult.quotationNumber) {
+          const canonicalId = `QT-${1000 + dbResult.quotationNumber}`
+          setQuotations(prev => {
+            const updated = prev.map(item => (item.id === q.id ? { ...item, id: canonicalId } : item))
+            try {
+              localStorage.setItem('global_quotations_v2', JSON.stringify(updated))
+            } catch {}
+            return updated
+          })
+          fetch('/api/quotations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', id: q.id }),
+          }).catch(() => {})
+        }
         // Re-fetch so Supabase quotation number and UUID are reflected
         setTimeout(() => fetchQuotationsFromSupabase(), 800)
       } else {

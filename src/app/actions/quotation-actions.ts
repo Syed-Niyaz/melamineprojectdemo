@@ -233,7 +233,11 @@ export async function saveQuotationToDB(q: any) {
         try {
           const product = item.product || {}
           const color = (item.color || product.variants?.[0]?.color || 'WHITE').toUpperCase()
-          const unitPrice = Number(item.unitPrice) || Number(item.unit_price_snapshot) || Number(product.price_bw) || 0
+          const isBW = color === 'BLACK' || color === 'WHITE'
+          const colorAwarePrice = isBW
+            ? (Number(product.price_bw) || Number(product.price) || 0)
+            : (Number(product.price_colored) || Number(product.price_bw) || Number(product.price) || 0)
+          const unitPrice = Number(item.unitPrice) || Number(item.unit_price_snapshot) || Number(item.price) || colorAwarePrice
           const qty = Number(item.qty) || Number(item.quantity) || 1
           const discountPct = Number(item.discount) || Number(item.discount_percentage) || 0
           const discountAmt = unitPrice * qty * (discountPct / 100)

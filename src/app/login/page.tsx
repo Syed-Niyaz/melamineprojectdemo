@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 
 export default function LoginPage() {
   const [selectedRole, setSelectedRole] = useState<'admin' | 'salesperson'>('admin')
-  const [email, setEmail] = useState('admin@melamine.com')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -23,12 +23,6 @@ export default function LoginPage() {
   const handleRoleChange = (role: 'admin' | 'salesperson') => {
     setSelectedRole(role)
     setError(null)
-    // Pre-populate email for quick switching; leave password blank so user types it
-    if (role === 'admin') {
-      setEmail('admin@melamine.com')
-    } else {
-      setEmail('sales@melamine.com')
-    }
     setPassword('')
   }
 
@@ -36,13 +30,7 @@ export default function LoginPage() {
     setIsLoading(true)
     setError(null)
 
-    // Ensure role is explicitly bound to formData
     formData.set('role', selectedRole)
-
-    // Set demo_role cookie immediately on client
-    document.cookie = `demo_role=${selectedRole}; path=/; max-age=86400; SameSite=Lax`
-
-    const targetUrl = selectedRole === 'admin' ? '/admin' : '/dashboard'
 
     try {
       const result = await login(formData)
@@ -52,14 +40,14 @@ export default function LoginPage() {
         return
       }
     } catch (err: any) {
-      // Next.js redirect() throws a NEXT_REDIRECT digest which is expected
       if (err?.message === 'NEXT_REDIRECT' || err?.digest?.startsWith('NEXT_REDIRECT')) {
-        // Proceed to targetUrl
+        router.refresh()
+        return
       }
+      setError(err?.message || 'Sign-in failed. Please try again.')
+      setIsLoading(false)
+      return
     }
-
-    // Direct navigation ensures AuthProvider and all contexts re-initialize cleanly with the selected role
-    window.location.href = targetUrl
   }
 
   return (
@@ -180,7 +168,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={selectedRole === 'admin' ? 'admin@melamine.com' : 'sales@melamine.com'}
+                  placeholder={selectedRole === 'admin' ? 'admin@company.com' : 'sales@company.com'}
                   className="pl-9 bg-slate-50/50 dark:bg-slate-900/50"
                   autoComplete="email"
                   required

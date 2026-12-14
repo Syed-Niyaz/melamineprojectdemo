@@ -38,7 +38,7 @@ function NewQuotationContent() {
   const { deductStock } = useProducts()
   const { addCustomer, customers: globalCustomers } = useCustomers()
   const { addNotification } = useNotifications()
-  const { displayName } = useAuth()
+  const { displayName, user } = useAuth()
   const ar = lang === 'ar'
 
   const [step, setStep] = useState(1)
@@ -148,7 +148,7 @@ function NewQuotationContent() {
 
   const handleGenerateQuotation = () => {
     const maxDiscount = cart.reduce((max, item) => Math.max(max, Number(item.discount) || 0), 0)
-    const effectiveSalesperson = displayName || 'Ahmad Al Rashid'
+    const effectiveSalesperson = displayName || user?.email?.split('@')[0] || 'Salesperson'
     // Discount strictly above 25% requires Admin Approval (25% itself is auto-approved)
     const newStatus = maxDiscount > 25 ? 'Pending Approval' : 'Quotation Generated'
     const newId = 'QT-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000)
@@ -176,7 +176,9 @@ function NewQuotationContent() {
     // Save to global context (syncs to Supabase & Realtime)
     addQuotation({
       id: newId,
+      customer_id: selectedCustomer?.id,
       customerName: selectedCustomer?.name || 'Unknown',
+      salesperson_id: user?.id,
       salesperson: effectiveSalesperson,
       date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
       discount: maxDiscount,          // max discount % (used for approval logic)

@@ -27,7 +27,7 @@ type ProductContextType = {
 const ProductContext = createContext<ProductContextType | undefined>(undefined)
 
 export function ProductProvider({ children }: { children: React.ReactNode }) {
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS)
+  const [products, setProducts] = useState<Product[]>([])
   const [isLoaded, setIsLoaded] = useState(false)
 
   // Fetch products from server-side persistent store (/api/products)
@@ -48,37 +48,21 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Fetch products from Supabase (cross-device source of truth), falling back to /api/products
+  // Fetch products from Supabase (sole source of truth in real mode)
   const fetchProductsFromSupabase = useCallback(async () => {
     try {
       const dbRes = await fetchProductsFromDB()
-      if (dbRes.success && dbRes.products && dbRes.products.length > 0) {
-        const formatted = dbRes.products
-        // Merge with any local-only products; Supabase DB rows take precedence for images/prices/variants
-        let merged = formatted
+      if (dbRes.success && Array.isArray(dbRes.products)) {
+        setProducts(dbRes.products)
         try {
-          const currentLocal = JSON.parse(localStorage.getItem('global_products_v2') || '[]')
-          if (Array.isArray(currentLocal) && currentLocal.length > 0) {
-            const extraLocal = currentLocal.filter((lp: Product) =>
-              !formatted.some(fp => fp.id === lp.id || (fp.sku && lp.sku && fp.sku === lp.sku))
-            )
-            merged = [...formatted, ...extraLocal]
-          }
-        } catch {}
-
-        setProducts(merged)
-        try {
-          localStorage.setItem('global_products_v2', JSON.stringify(merged))
+          localStorage.setItem('global_products_v2', JSON.stringify(dbRes.products))
         } catch {}
         return
       }
     } catch (err) {
       console.error('Error fetching products from Supabase:', err)
     }
-
-    // Fallback: fetch from local server API (/api/products)
-    await fetchProductsFromServer()
-  }, [fetchProductsFromServer])
+  }, [])
 
   useEffect(() => {
     // 1. Initial local cache load for instantaneous UI rendering

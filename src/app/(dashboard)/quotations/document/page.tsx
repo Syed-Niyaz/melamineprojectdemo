@@ -146,7 +146,7 @@ export default function QuotationDocumentPage() {
       },
       items: formattedItems,
       subtotal: quotation.subtotal || grandTotal / 1.15,
-      vat: quotation.vat || (grandTotal / 1.15) * 0.15,
+      vat: quotation.vat ?? quotation.vat_amount ?? (grandTotal - grandTotal / 1.15),
       grandTotal,
     }, custPhone)
 
