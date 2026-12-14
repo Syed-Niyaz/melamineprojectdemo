@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { ImageUpload } from '@/components/ui/image-upload'
 
 const CATEGORIES = ['All Categories', 'Dinner Plates', 'Bowls', 'Platters', 'Serving', 'Trays', 'Accessories']
+const ALL_COLORS = ['WHITE', 'BLACK', 'GOLDEN MARBLA', 'WHITE MARBLE', 'CREAM DOT', 'BLACK MARBLE', 'GRAY 1200']
 
 const stockBadge: Record<string, string> = {
   'In Stock': 'bg-emerald-50 text-emerald-700',
@@ -39,8 +40,11 @@ export default function AdminProductsPage() {
     ? (products.find((p: Product) => p.id === addVariantProduct.id) || addVariantProduct)
     : null
   
-  // Extract all unique colors from products for the dropdown dynamically
-  const allColors = Array.from(new Set(products.flatMap((p: Product) => p.variants.map(v => v.color))))
+  // Always include standard colors plus any custom colors from existing products
+  const allColors = Array.from(new Set([
+    ...ALL_COLORS,
+    ...products.flatMap((p: Product) => p.variants.map(v => v.color)),
+  ]))
   
   // Filter products (by product, not by variant)
   const filtered = products.filter((p: Product) => {
@@ -184,7 +188,7 @@ export default function AdminProductsPage() {
                   <Input id="add-name-en" placeholder="e.g. Soft Close Hinges" className="bg-white dark:bg-slate-800" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Product Name (Arabic) *</label>
+                  <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Product Name (Arabic)</label>
                   <Input id="add-name-ar" placeholder="e.g. مفصلات إغلاق ناعم" className="bg-white dark:bg-slate-800 text-right" dir="rtl" />
                 </div>
                 <div className="space-y-1.5">
@@ -257,8 +261,8 @@ export default function AdminProductsPage() {
                 const color = (document.getElementById('add-color') as HTMLSelectElement)?.value || '';
                 const stock = parseInt((document.getElementById('add-stock') as HTMLInputElement)?.value || '0');
                 
-                if (!name_en || !name_ar || !sku || !category || !color) {
-                  alert('Please fill in all required fields (English Name, Arabic Name, SKU, Category, Color).');
+                if (!name_en || !sku || !category || !color) {
+                  alert('Please fill in all required fields (English Name, SKU, Category, Color).');
                   return;
                 }
 

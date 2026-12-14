@@ -594,7 +594,7 @@ export default function AdminProductDetailPage() {
                 <Input id="ep-name-en" defaultValue={product.name_en} className="bg-white dark:bg-slate-800" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Product Name (Arabic) *</label>
+                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">Product Name (Arabic)</label>
                 <Input id="ep-name-ar" defaultValue={product.name_ar} className="bg-white dark:bg-slate-800 text-right" dir="rtl" />
               </div>
               <div className="space-y-1.5">

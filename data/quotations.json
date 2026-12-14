@@ -1,187 +1,84 @@
 [
   {
-    "id": "QT-2026-8918",
-    "customerName": "Gulf Modular Kitchens",
-    "salesperson": "Ahmad Al Rashid",
-    "date": "24 November 2026",
-    "discount": 26,
-    "discount_total": 1216.8,
-    "subtotal": 4680,
-    "vat_amount": 519.4799999999999,
-    "grandTotal": 3982.68,
-    "status": "Completed",
+    "id": "QT-2026-2886",
+    "customer_id": "new-1797241470046",
+    "customerName": "NIYAZCOMPANY",
+    "salesperson_id": "fd7793f4-5e0b-4e29-935f-17198429d198",
+    "salesperson": "syedniyazmca1",
+    "date": "14 December 2026",
+    "discount": 10,
+    "discount_total": 10,
+    "subtotal": 100,
+    "vat_amount": 13.5,
+    "grandTotal": 103.5,
+    "status": "Quotation Generated",
     "items": [
       {
         "product": {
-          "id": "local-1795501867568-3dm53r",
-          "name_en": "NIyaz",
-          "name_ar": "sdcsc",
-          "sku": "sdcsdc",
+          "id": "971fec29-4504-4eef-90a8-69ec0e0e6d47",
+          "sku": "svsv",
+          "name_en": "bbbbb",
+          "name_ar": "vvvvvvvvvvv",
           "category": "Bowls",
-          "price_bw": 52,
-          "price_colored": 20,
+          "price_bw": 10,
+          "price_colored": 11.5,
           "image_color": "bg-slate-100",
-          "base_image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-          "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-          "expected": "2026-11-26",
+          "base_image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241146588_ffim9rgq3eo.png",
+          "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241146588_ffim9rgq3eo.png",
           "variants": [
             {
+              "id": "408d380a-3fdb-48a8-b3ef-900be2404dda",
               "color": "WHITE",
-              "stock": 90,
-              "sales": 110
+              "stock": 10,
+              "sales": 0,
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241146588_ffim9rgq3eo.png"
             },
             {
+              "id": "e2159a88-7b1d-4492-aec2-4502bb812a95",
               "color": "BLACK",
-              "stock": 500,
+              "stock": 10,
               "sales": 0,
-              "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504939900_b07ow4p4rmq.png"
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241196178_96tbiu1nx3n.png"
             },
             {
+              "id": "24496b12-50ae-4e91-83be-e91c68d85bc1",
               "color": "GOLDEN MARBLA",
-              "stock": 5000,
-              "sales": 0,
-              "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504964561_ogmrjuxurmt.png"
-            },
-            {
-              "color": "WHITE MARBLE",
-              "stock": 55,
-              "sales": 0,
-              "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504982908_8fu1hxr97c4.png"
-            },
-            {
-              "color": "CREAM DOT",
-              "stock": 400,
-              "sales": 0
-            },
-            {
-              "color": "BLACK MARBLE",
-              "stock": 2,
-              "sales": 0
-            },
-            {
-              "color": "GRAY 1200",
-              "stock": 45,
-              "sales": 0
-            }
-          ]
-        },
-        "qty": 90,
-        "discount": 26,
-        "color": "WHITE"
-      }
-    ],
-    "remarks": "",
-    "paymentTerms": "Cash / Advance"
-  },
-  {
-    "id": "QT-2026-8102",
-    "customerName": "Raha Kitchen Solutions",
-    "salesperson": "Ahmad Al Rashid",
-    "date": "24 November 2026",
-    "discount": 15,
-    "discount_total": 78,
-    "subtotal": 520,
-    "vat_amount": 66.3,
-    "grandTotal": 508.3,
-    "status": "Completed",
-    "items": [
-      {
-        "product": {
-          "id": "local-1795501867568-3dm53r",
-          "name_en": "NIyaz",
-          "name_ar": "sdcsc",
-          "sku": "sdcsdc",
-          "category": "Bowls",
-          "price_bw": 52,
-          "price_colored": 20,
-          "image_color": "bg-slate-100",
-          "base_image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-          "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-          "expected": "2026-11-26",
-          "variants": [
-            {
-              "color": "WHITE",
               "stock": 100,
-              "sales": 100
-            },
-            {
-              "color": "BLACK",
-              "stock": 500,
               "sales": 0,
-              "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504939900_b07ow4p4rmq.png"
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241236663_rpbxpzoqeds.png"
             },
             {
-              "color": "GOLDEN MARBLA",
-              "stock": 5000,
-              "sales": 0,
-              "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504964561_ogmrjuxurmt.png"
-            },
-            {
+              "id": "8b54b6bc-5011-4214-83e3-62d210df40b2",
               "color": "WHITE MARBLE",
-              "stock": 55,
+              "stock": 200,
               "sales": 0,
-              "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504982908_8fu1hxr97c4.png"
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241265794_9rqdw00zujm.png"
             },
             {
+              "id": "80828ac3-712b-4f41-b7de-af00e949c50d",
               "color": "CREAM DOT",
-              "stock": 400,
-              "sales": 0
+              "stock": 3,
+              "sales": 0,
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241286462_bx05ur7086v.PNG"
             },
             {
+              "id": "1841acf8-05b6-4d64-bcac-e3d1021a67be",
               "color": "BLACK MARBLE",
-              "stock": 2,
-              "sales": 0
+              "stock": 150,
+              "sales": 0,
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241311185_dqckox3jx8c.jpeg"
             },
             {
+              "id": "d3d25422-ea91-4261-9fc8-4509554787ef",
               "color": "GRAY 1200",
-              "stock": 45,
-              "sales": 0
+              "stock": 40,
+              "sales": 0,
+              "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241347642_f5mzulc5im8.png"
             }
           ]
         },
         "qty": 10,
-        "discount": 15,
-        "color": "WHITE"
-      }
-    ],
-    "remarks": "",
-    "paymentTerms": "Cash / Advance"
-  },
-  {
-    "id": "QT-2026-3756",
-    "customerName": "Raha Kitchen Solutions",
-    "salesperson": "Ahmad Al Rashid",
-    "date": "24 November 2026",
-    "discount": 15,
-    "discount_total": 780,
-    "subtotal": 5200,
-    "vat_amount": 663,
-    "grandTotal": 5083,
-    "status": "Completed",
-    "items": [
-      {
-        "product": {
-          "id": "local-1795501867568-3dm53r",
-          "name_en": "NIyaz",
-          "name_ar": "sdcsc",
-          "sku": "sdcsdc",
-          "category": "Bowls",
-          "price_bw": 52,
-          "price_colored": 20,
-          "image_color": "bg-slate-100",
-          "base_image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-          "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-          "expected": "2026-11-26",
-          "variants": [
-            {
-              "color": "WHITE",
-              "stock": 100,
-              "sales": 0
-            }
-          ]
-        },
-        "qty": 100,
-        "discount": 15,
+        "discount": 10,
         "color": "WHITE"
       }
     ],

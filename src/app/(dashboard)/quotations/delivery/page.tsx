@@ -37,7 +37,7 @@ export default function DeliveryNotePage() {
       `Hello ${custName},\n\nPlease find your Delivery Note *${deliveryNoteId}* (Ref: ${quotation.id}) attached.\n\nThank you for your business!`
     )
     const waUrl = `https://wa.me/${phone}?text=${message}`
-    window.open(waUrl, '_blank')
+    window.open(waUrl, 'whatsapp_web_tab')
 
     const updated = { ...quotation, status: 'Quotation Sent' }
     sessionStorage.setItem('quotation_data', JSON.stringify(updated))

@@ -1,92 +1,22 @@
 [
   {
-    "id": "local-1795614858122-50pa9n",
-    "name_en": "Test Melamine Plate",
-    "name_ar": "طبق ميلامين تجريبي",
-    "sku": "TEST-999",
-    "category": "Dinner Plates",
-    "price_bw": 45,
-    "price_colored": 45,
-    "image_color": "bg-slate-100",
-    "base_image_url": "https://placehold.co/400x400/f5f0eb/8b7355?text=Test%20Melamine%20Plate",
-    "image_url": "https://placehold.co/400x400/f5f0eb/8b7355?text=Test%20Melamine%20Plate",
-    "variants": [
-      {
-        "color": "WHITE",
-        "stock": 100,
-        "sales": 0
-      }
-    ]
-  },
-  {
-    "id": "local-1795600692175-nxlq4n",
-    "name_en": "scscsd",
-    "name_ar": "scs",
-    "sku": "scsdc",
-    "category": "Dinner Plates",
-    "price_bw": 6,
-    "price_colored": 5,
-    "image_color": "bg-slate-100",
-    "base_image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1795600689761_7cqcec1g3fo.png",
-    "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1795600689761_7cqcec1g3fo.png",
-    "variants": [
-      {
-        "color": "GOLDEN MARBLA",
-        "stock": 9,
-        "sales": 0
-      }
-    ]
-  },
-  {
-    "id": "local-1795501867568-3dm53r",
-    "name_en": "NIyaz",
-    "name_ar": "sdcsc",
-    "sku": "sdcsdc",
+    "id": "local-1797241149109-7h86oa",
+    "name_en": "bbbbb",
+    "name_ar": "vvvvvvvvvvv",
+    "sku": "svsv",
     "category": "Bowls",
-    "price_bw": 52,
-    "price_colored": 20,
+    "price_bw": 10,
+    "price_colored": 9,
     "image_color": "bg-slate-100",
-    "base_image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-    "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795501865417_jxb0lv2gv7o.jpeg",
-    "expected": "2026-11-26",
+    "base_image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241146588_ffim9rgq3eo.png",
+    "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241146588_ffim9rgq3eo.png",
+    "expected": "2026-12-20",
     "variants": [
       {
         "color": "WHITE",
-        "stock": 0,
-        "sales": 200
-      },
-      {
-        "color": "BLACK",
-        "stock": 500,
+        "stock": 10,
         "sales": 0,
-        "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504939900_b07ow4p4rmq.png"
-      },
-      {
-        "color": "GOLDEN MARBLA",
-        "stock": 5000,
-        "sales": 0,
-        "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504964561_ogmrjuxurmt.png"
-      },
-      {
-        "color": "WHITE MARBLE",
-        "stock": 55,
-        "sales": 0,
-        "image_url": "https://ueuvdvdkhyynqvqjcmby.supabase.co/storage/v1/object/public/product-images/products/1795504982908_8fu1hxr97c4.png"
-      },
-      {
-        "color": "CREAM DOT",
-        "stock": 400,
-        "sales": 0
-      },
-      {
-        "color": "BLACK MARBLE",
-        "stock": 2,
-        "sales": 0
-      },
-      {
-        "color": "GRAY 1200",
-        "stock": 45,
-        "sales": 0
+        "image_url": "https://yvpbeqdmhpjqlteaplvj.supabase.co/storage/v1/object/public/product-images/products/1797241146588_ffim9rgq3eo.png"
       }
     ]
   },

@@ -137,9 +137,12 @@ export async function saveQuotationToDB(q: any) {
   const supabase = createClient(url, key)
 
   try {
+    const isUuid = (val: any) =>
+      typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
+
     // 1. Determine salesperson profile id
-    let salespersonId = q.salesperson_id
-    if (!salespersonId || salespersonId === 'demo-user-id' || salespersonId.length < 10) {
+    let salespersonId = isUuid(q.salesperson_id) ? q.salesperson_id : null
+    if (!salespersonId) {
       // Find a salesperson profile or fallback to any active profile
       const { data: salesProfile } = await supabase
         .from('profiles')
@@ -160,15 +163,15 @@ export async function saveQuotationToDB(q: any) {
       return { success: false, error: "No profile found in Supabase to link quotation" }
     }
 
-    // 2. Resolve or create customer in Supabase
-    let customerUuid = q.customer_id
+    // 2. Resolve or create customer in Supabase (handles temporary IDs like "new-..." or "CUST-...")
+    let customerUuid: string | null = isUuid(q.customer_id) ? q.customer_id : null
     const customerName = q.customerName || q.customer?.name || 'Walk-in Customer'
 
-    if (!customerUuid || customerUuid.length < 10) {
+    if (!customerUuid) {
       const { data: foundCust } = await supabase
         .from('customers')
         .select('id')
-        .ilike('name', `%${customerName}%`)
+        .ilike('name', customerName)
         .limit(1)
         .maybeSingle()
 
@@ -186,7 +189,7 @@ export async function saveQuotationToDB(q: any) {
         if (cErr) {
           console.error("Failed to create customer:", cErr)
         }
-        customerUuid = newCust?.id
+        customerUuid = newCust?.id || null
       }
     }
 

@@ -5,11 +5,13 @@ import Link from 'next/link'
 import { useLang } from '@/context/lang-context'
 import { useQuotations } from '@/context/quotation-context'
 import { useProducts } from '@/context/product-context'
+import { useAuth } from '@/context/auth-context'
 
 export default function DashboardPage() {
   const { lang, isRtl } = useLang()
   const { quotations } = useQuotations()
   const { products } = useProducts()
+  const { displayName } = useAuth()
   const ar = lang === 'ar'
 
   // Live stock counts from product context
@@ -40,7 +42,7 @@ export default function DashboardPage() {
       title: ar ? 'العروض المعتمدة' : 'Approved Quotations',
       value: approvedQuotations.toString(), sub: ar ? `نسبة الاعتماد ${approvalRate}٪` : `${approvalRate}% approval rate`,
       trendVal: '+0%', icon: ThumbsUp,
-      bg: 'bg-emerald-50 dark:bg-emerald-900/20', text: 'text-emerald-600', href: '/quotations?tab=Approved',
+      bg: 'bg-emerald-50 dark:bg-emerald-900/20', text: 'text-emerald-600', href: '/quotations?tab=Admin+Accepted',
     },
     {
       title: ar ? 'بانتظار الاعتماد' : 'Pending Approvals',
@@ -101,7 +103,7 @@ export default function DashboardPage() {
           <div>
             <p className="text-blue-200 text-sm font-medium mb-1">{today}</p>
             <h1 className="text-3xl font-bold text-white">
-              {ar ? 'مرحباً بعودتك، أحمد 👋' : 'Welcome back, Ahmad 👋'}
+              {ar ? `مرحباً بعودتك، ${displayName} 👋` : `Welcome back, ${displayName} 👋`}
             </h1>
             <p className="text-blue-200 mt-1.5 text-sm">
               {ar ? 'إليك آخر مستجدات مبيعاتك اليوم.' : "Here's what's happening with your sales today."}

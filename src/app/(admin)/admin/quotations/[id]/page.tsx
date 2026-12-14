@@ -89,7 +89,7 @@ export default function QuotationDetailsPage({ params }: { params: Promise<{ id:
       `Hello ${quotationData.customer.name},\n\nPlease find your quotation *${id}* attached.\nTotal: SAR ${quotationData.grandTotal.toFixed(2)}\n\nThank you for your business!`
     )
     const waUrl = `https://wa.me/${phone}?text=${message}`
-    window.open(waUrl, '_blank')
+    window.open(waUrl, 'whatsapp_web_tab')
 
     const newStatus = status === 'Completed' ? 'Completed' : 'Quotation Sent'
     updateStatus(id, newStatus)

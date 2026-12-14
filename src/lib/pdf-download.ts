@@ -398,7 +398,7 @@ export function shareQuotationViaWhatsApp(data: QuotationPDFData, phone?: string
         : `https://web.whatsapp.com/send?text=${encodedMsg}`
     }
 
-    // Open WhatsApp directly (do not auto-download PDF; user can download separately)
-    window.open(waUrl, isMobile ? '_self' : '_blank')
+    // Reuse the same WhatsApp Web tab on desktop so WhatsApp does not show "open in another window"
+    window.open(waUrl, isMobile ? '_self' : 'whatsapp_web_tab')
   }
 }
